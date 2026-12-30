@@ -15,7 +15,6 @@ import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.CircularProgressIndicator
@@ -80,7 +79,7 @@ fun App(model: AppViewModel, onLeave: () -> Unit = {}) {
     val list = remember(screen is Screen.Locked) { EntryListState() }
 
     // O mesmo para quem corrige uma senha por vez na tela de segurança.
-    val healthScroll = remember(screen is Screen.Entries || screen is Screen.Locked) { LazyListState() }
+    val healthList = remember(screen is Screen.Entries || screen is Screen.Locked) { EntryListState() }
 
     // key: cada tela começa com os campos limpos, mesmo que seja do mesmo tipo que a anterior.
     key(screen) {
@@ -119,7 +118,7 @@ fun App(model: AppViewModel, onLeave: () -> Unit = {}) {
                 }
             }
             is Screen.Check -> HealthScreen(
-                entries.orEmpty(), health, scan, message, healthScroll, model::back, model::checkAllLeaks,
+                entries.orEmpty(), health, scan, message, healthList, model::back, model::checkAllLeaks,
                 model::ignoreAlerts, model::restoreAlerts,
             ) { model.openDetails(it.id) }
             is Screen.Edit -> EditScreen(

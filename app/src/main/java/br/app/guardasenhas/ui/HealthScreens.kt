@@ -9,11 +9,11 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
-import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -63,7 +63,7 @@ fun HealthScreen(
     health: Health,
     scan: LeakScan.State,
     message: Message?,
-    scroll: LazyListState,
+    list: EntryListState,
     onBack: () -> Unit,
     onCheck: () -> Unit,
     onIgnore: (Set<String>) -> Unit,
@@ -74,6 +74,8 @@ fun HealthScreen(
     var chosen by remember { mutableStateOf<Set<String>?>(null) }
     var showIgnored by remember { mutableStateOf(false) }
     val problems = health.leaked.keys + health.reused.keys + health.weak
+    val query = list.query.trim()
+    val found = entries.filter { it.matches(query) }
     // Uma senha pode ter mudado ou sumido pela sincronização durante a seleção.
     val selection = chosen?.intersect(problems + health.ignored)
     fun toggle(entry: Entry) {
@@ -83,6 +85,8 @@ fun HealthScreen(
     BackHandler(enabled = selection != null) { chosen = null }
     val rows = Rows(selection, onOpen, ::toggle)
     Scaffold(
+        // O botão da seleção fica acima do teclado durante a busca.
+        Modifier.imePadding(),
         topBar = {
             TopAppBar(
                 title = {
@@ -93,7 +97,10 @@ fun HealthScreen(
                 },
                 navigationIcon = { BackButton { if (selection != null) chosen = null else onBack() } },
                 actions = {
-                    if (selection != null) TextButton({ chosen = problems }) { Text(stringResource(R.string.select_all)) }
+                    if (selection != null) TextButton(
+                        // Só as que a busca mostra, sem perder as já marcadas.
+                        { chosen = selection + found.map { it.id }.filter { it in problems } },
+                    ) { Text(stringResource(R.string.select_all)) }
                     else if (problems.isNotEmpty()) TextButton({ chosen = emptySet() }) { Text(stringResource(R.string.select)) }
                 },
             )
@@ -113,7 +120,7 @@ fun HealthScreen(
             }
         },
     ) { padding ->
-        LazyColumn(Modifier.fillMaxSize().padding(padding), scroll, contentPadding = PaddingValues(bottom = 24.dp)) {
+        LazyColumn(Modifier.fillMaxSize().padding(padding), list.scroll, contentPadding = PaddingValues(bottom = 24.dp)) {
             item {
                 Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), Arrangement.spacedBy(12.dp)) {
                     MessageText(message)
@@ -123,24 +130,30 @@ fun HealthScreen(
                     }
                 }
             }
+            if (problems.isNotEmpty() || health.ignored.isNotEmpty()) {
+                searchBar(list)
+                if (found.none { it.id in problems || it.id in health.ignored }) item { Notice(R.string.no_results) }
+            }
             // Primeiro a que apareceu mais vezes.
-            val leaked = entries.filter { it.id in health.leaked }.sortedByDescending { health.leaked[it.id] }
+            val leaked = found.filter { it.id in health.leaked }.sortedByDescending { health.leaked[it.id] }
             problems("leaked", R.string.leaked_title, R.string.leaked_body, leaked, rows) {
                 leakedTimes(health.leaked.getValue(it.id))
             }
             // As iguais, uma embaixo da outra.
-            val reused = entries.filter { it.id in health.reused }.groupBy { it.password }.values.flatten()
+            val reused = found.filter { it.id in health.reused }.groupBy { it.password }.values.flatten()
             problems("reused", R.string.reused_title, R.string.reused_body, reused, rows) {
                 samePassword(health.reused.getValue(it.id))
             }
-            problems("weak", R.string.weak_title, R.string.weak_body, entries.filter { it.id in health.weak }, rows)
-            val ignored = entries.filter { it.id in health.ignored }
-            if (ignored.isNotEmpty()) item("ignored") {
+            problems("weak", R.string.weak_title, R.string.weak_body, found.filter { it.id in health.weak }, rows)
+            val ignored = found.filter { it.id in health.ignored }
+            // Quem busca já vê as ignoradas, sem precisar abrir a lista.
+            if (query.isNotEmpty()) problems("ignored", R.string.ignored_title, R.string.ignored_body, ignored, rows)
+            else if (ignored.isNotEmpty()) item("ignored") {
                 Column(Modifier.padding(start = 16.dp, end = 16.dp, top = 24.dp)) {
                     Expandable(stringResource(R.string.ignored_title, ignored.size), showIgnored) { showIgnored = !showIgnored }
                 }
             }
-            if (showIgnored) problems("ignored", null, R.string.ignored_body, ignored, rows)
+            if (showIgnored && query.isEmpty()) problems("ignored", null, R.string.ignored_body, ignored, rows)
             item {
                 Column(Modifier.padding(horizontal = 16.dp, vertical = 16.dp)) {
                     Panel {

@@ -134,6 +134,31 @@ class EntryListState {
     val scroll = LazyListState()
 }
 
+/** Só pelo site: o mesmo e-mail costuma estar em quase todas as senhas. */
+fun Entry.matches(query: String) = listOf(title, displaySite(site)).any { it.contains(query, ignoreCase = true) }
+
+/** Rola com a lista, mas para no topo. */
+fun LazyListScope.searchBar(state: EntryListState) {
+    stickyHeader(SEARCH) {
+        // Com fundo, para as senhas passarem por baixo.
+        Surface(color = MaterialTheme.colorScheme.background) {
+            OutlinedTextField(
+                value = state.query,
+                onValueChange = { typed ->
+                    state.query = typed
+                    // Os resultados começam logo abaixo da busca, mesmo se a lista já estava rolada.
+                    state.scroll.layoutInfo.visibleItemsInfo.find { it.key == SEARCH }
+                        ?.let { state.scroll.requestScrollToItem(it.index) }
+                },
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+                placeholder = { Text(stringResource(R.string.search)) },
+                leadingIcon = { Icon(painterResource(R.drawable.ic_search), null) },
+                singleLine = true,
+            )
+        }
+    }
+}
+
 /** [header], busca e lista. Tudo rola, mas a busca para no topo, sempre à mão. [notice] some durante a busca. */
 @Composable
 private fun EntryList(
@@ -145,32 +170,12 @@ private fun EntryList(
     header: LazyListScope.() -> Unit = {},
 ) {
     val query = state.query.trim()
-    // Só pelo site: o mesmo e-mail costuma estar em quase todas as senhas.
-    val found = entries.filter { entry ->
-        listOf(entry.title, displaySite(entry.site)).any { it.contains(query, ignoreCase = true) }
-    }
+    val found = entries.filter { it.matches(query) }
     val groups = remember(entries) { groupBySite(entries) }
     // Espaço no fim para o botão + não cobrir a última senha.
     LazyColumn(state = state.scroll, contentPadding = PaddingValues(bottom = 88.dp)) {
         header()
-        stickyHeader(SEARCH) {
-            // Com fundo, para as senhas passarem por baixo.
-            Surface(color = MaterialTheme.colorScheme.background) {
-                OutlinedTextField(
-                    value = state.query,
-                    onValueChange = { typed ->
-                        state.query = typed
-                        // Os resultados começam logo abaixo da busca, mesmo se a lista já estava rolada.
-                        state.scroll.layoutInfo.visibleItemsInfo.find { it.key == SEARCH }
-                            ?.let { state.scroll.requestScrollToItem(it.index) }
-                    },
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
-                    placeholder = { Text(stringResource(R.string.search)) },
-                    leadingIcon = { Icon(painterResource(R.drawable.ic_search), null) },
-                    singleLine = true,
-                )
-            }
-        }
+        searchBar(state)
         if (query.isEmpty()) item { notice() }
         if (found.isEmpty()) item { Notice(R.string.no_results) }
         // Quem busca quer ver as contas, sem precisar abrir o site antes.
@@ -321,7 +326,7 @@ fun PickScreen(
     }
 
 @Composable
-private fun Notice(text: Int) = Box(Modifier.fillMaxWidth().padding(32.dp), Alignment.Center) {
+fun Notice(text: Int) = Box(Modifier.fillMaxWidth().padding(32.dp), Alignment.Center) {
     Text(stringResource(text), color = MaterialTheme.colorScheme.onSurfaceVariant)
 }
 
