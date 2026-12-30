@@ -29,6 +29,7 @@
 - Completar y guardar inicios de sesión de otras apps y sitios (Autofill), siempre con la huella, la contraseña maestra o las palabras.
 - Crear una contraseña segura al registrarte en un sitio o app: se guarda y se completa al momento.
 - Avisar de contraseñas filtradas, repetidas o débiles, con cuántas veces apareció cada una en filtraciones.
+  Puedes ignorar las que no importan, como las de apps en prueba, varias a la vez.
 - Abrir el sitio de una contraseña directo en el navegador.
 - Importar el CSV de contraseñas de Chrome y exportar en el mismo formato. Exportar pide la huella.
 

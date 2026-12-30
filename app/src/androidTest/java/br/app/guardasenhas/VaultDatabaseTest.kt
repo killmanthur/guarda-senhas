@@ -5,6 +5,7 @@ import androidx.test.platform.app.InstrumentationRegistry
 import br.app.guardasenhas.crypto.VaultCrypto
 import br.app.guardasenhas.vault.AppLink
 import br.app.guardasenhas.vault.Entry
+import br.app.guardasenhas.vault.IgnoredAlert
 import br.app.guardasenhas.vault.Leak
 import br.app.guardasenhas.vault.VaultDatabase
 import kotlinx.coroutines.flow.first
@@ -96,6 +97,23 @@ class VaultDatabaseTest {
             entries().saveLeak(Leak("B", 5, 9_999))
             entries().forgetOldLeaks(before = 10_000)
             assertEquals(listOf(fresh), entries().leaks().first())
+            close()
+        }
+    }
+
+    @Test
+    fun ignoredAlertsSurviveEditsAndLeaveWithTheEntry() = runBlocking {
+        open(key).run {
+            val alert = IgnoredAlert(entry.id, "A")
+            entries().save(entry)
+            entries().ignoreAlerts(listOf(alert))
+            entries().save(entry.copy(notes = "outra"))
+            assertEquals(listOf(alert), entries().ignoredAlerts().first())
+            entries().restoreAlerts(setOf(entry.id))
+            assertEquals(emptyList<IgnoredAlert>(), entries().ignoredAlerts().first())
+            entries().ignoreAlerts(listOf(alert))
+            entries().delete(entry)
+            assertEquals(emptyList<IgnoredAlert>(), entries().ignoredAlerts().first())
             close()
         }
     }

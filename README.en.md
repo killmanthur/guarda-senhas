@@ -28,7 +28,8 @@
 - Copy a password, with the clipboard cleared in about 30 seconds.
 - Fill and save logins from other apps and sites (Autofill), always with your fingerprint, master password or words.
 - Create a strong password when you sign up on a site or app: it is saved and filled in right away.
-- Warnings about leaked, repeated or weak passwords, with how many times each one was found in leaks.
+- Warnings about leaked, repeated or weak passwords, with how many times each one was found in leaks. You can ignore
+  the ones that do not matter, such as test apps, several at once.
 - Open a password's site straight in the browser.
 - Import Chrome's password CSV, and export in the same format. Exporting asks for your fingerprint.
 

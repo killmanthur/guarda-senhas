@@ -35,6 +35,7 @@ import br.app.guardasenhas.leaks.Health
 import br.app.guardasenhas.leaks.LeakScan
 import br.app.guardasenhas.leaks.LeakScanJob
 import br.app.guardasenhas.leaks.Strength
+import br.app.guardasenhas.leaks.covers
 import br.app.guardasenhas.leaks.dueForCheck
 import br.app.guardasenhas.leaks.hashesOf
 import br.app.guardasenhas.leaks.healthOf
@@ -50,6 +51,7 @@ import br.app.guardasenhas.sync.SyncResult
 import br.app.guardasenhas.sync.VaultSync
 import br.app.guardasenhas.vault.AppLink
 import br.app.guardasenhas.vault.Entry
+import br.app.guardasenhas.vault.IgnoredAlert
 import br.app.guardasenhas.vault.SyncState
 import br.app.guardasenhas.vault.Vault
 import br.app.guardasenhas.vault.VaultDatabase
@@ -580,9 +582,11 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     // --- Senhas vazadas, repetidas e fracas ---
 
     private suspend fun watchHealth(opened: VaultDatabase) =
-        combine(opened.entries().all(), opened.entries().leaks(), ::Pair).collectLatest { (entries, leaks) ->
+        combine(
+            opened.entries().all(), opened.entries().leaks(), opened.entries().ignoredAlerts(), ::Triple,
+        ).collectLatest { (entries, leaks, ignored) ->
             _health.value = withContext(Dispatchers.Default) {
-                healthOf(entries, leaks) {
+                healthOf(entries, leaks, ignored) {
                     ensureActive()
                     strength.isWeak(it)
                 }
@@ -595,6 +599,15 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         LeakScan.start(withContext(Dispatchers.Default) { dueForCheck(entries, leaks, System.currentTimeMillis()) })
     }
 
+    fun ignoreAlerts(ids: Set<String>) = run(R.string.save_failed) {
+        val chosen = _entries.value.orEmpty().filter { it.id in ids }
+        checkNotNull(database).entries().ignoreAlerts(chosen.map { IgnoredAlert(it.id, leakHash(it.password)) })
+    }
+
+    fun restoreAlerts(ids: Set<String>) = run(R.string.save_failed) {
+        checkNotNull(database).entries().restoreAlerts(ids)
+    }
+
     fun checkAllLeaks() = LeakScan.start(hashesOf(_entries.value.orEmpty()))
 
     /** Devolve a senha ao outro app e avisa se ela vazou. As que faltam conferir ficam para o segundo plano. */
@@ -603,7 +616,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         val hash = leakHash(entry.password)
         val known = dao.leaks().first().find { it.hash == hash }
         val leak = when {
-            entry.password.isEmpty() -> null
+            entry.password.isEmpty() || dao.ignoredAlerts().first().any { it.covers(entry) } -> null
             // Uma senha que vazou continua vazada.
             known != null && (known.count > 0 || known.isFresh(System.currentTimeMillis())) -> known
             else -> try {

@@ -6,6 +6,7 @@ import br.app.guardasenhas.leaks.dueForCheck
 import br.app.guardasenhas.leaks.healthOf
 import br.app.guardasenhas.leaks.leakHash
 import br.app.guardasenhas.vault.Entry
+import br.app.guardasenhas.vault.IgnoredAlert
 import br.app.guardasenhas.vault.Leak
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -91,6 +92,21 @@ class HealthTest {
         )
         val reused = healthOf(entries, emptyList()) { false }.reused.mapValues { (_, others) -> others.map { it.id } }
         assertEquals(mapOf("banco" to listOf("jogo"), "jogo" to listOf("banco")), reused)
+    }
+
+    @Test
+    fun ignoredUntilThePasswordChanges() {
+        val entries = listOf(entry("teste", "admin123"), entry("real", "admin123"))
+        val leaks = listOf(Leak(leakHash("admin123"), 9, now), Leak(leakHash("nova"), 4, now))
+        val ignored = listOf(IgnoredAlert("teste", leakHash("admin123")))
+        val health = healthOf(entries, leaks, ignored) { true }
+        assertEquals(setOf("teste"), health.ignored)
+        // Quem não foi ignorada continua com todos os avisos.
+        listOf(health.leaked.keys, health.reused.keys, health.weak).forEach { assertEquals(setOf("real"), it) }
+
+        val changed = healthOf(listOf(entry("teste", "nova")), leaks, ignored) { true }
+        assertEquals(emptySet<String>(), changed.ignored)
+        assertEquals(mapOf("teste" to 4), changed.leaked)
     }
 
     @Test

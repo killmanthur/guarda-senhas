@@ -196,4 +196,13 @@
     </plurals>
     <string name="open_site">Abrir no navegador</string>
     <string name="no_browser">Nenhum navegador encontrado.</string>
+    <string name="same_password_more">Mesma senha de: %1$s e mais %2$d</string>
+    <string name="select">Selecionar</string>
+    <string name="select_all">Todas</string>
+    <string name="selected_count">Selecionadas: %1$d</string>
+    <string name="ignore_alerts">Ignorar avisos</string>
+    <string name="restore_alerts">Voltar a avisar</string>
+    <string name="ignored_title">Ignoradas (%1$d)</string>
+    <string name="ignored_body">Sem avisos até a senha mudar. Vale só para este celular.</string>
+    <string name="ignored_note">Você está ignorando os avisos desta senha.</string>
 </resources>

@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.CircularProgressIndicator
@@ -78,6 +79,9 @@ fun App(model: AppViewModel, onLeave: () -> Unit = {}) {
     // Fora do key abaixo, para sobreviver à ida aos detalhes. Trancar o cofre esquece a busca.
     val list = remember(screen is Screen.Locked) { EntryListState() }
 
+    // O mesmo para quem corrige uma senha por vez na tela de segurança.
+    val healthScroll = remember(screen is Screen.Entries || screen is Screen.Locked) { LazyListState() }
+
     // key: cada tela começa com os campos limpos, mesmo que seja do mesmo tipo que a anterior.
     key(screen) {
         when (val current = screen) {
@@ -110,10 +114,13 @@ fun App(model: AppViewModel, onLeave: () -> Unit = {}) {
                 { model.lock() }, { model.openEditor(null) }, { model.openDetails(it.id) }, model::openCheck, model::openSettings,
             )
             is Screen.Details -> entries?.find { it.id == current.id }?.let { entry ->
-                DetailsScreen(entry, health, message, model::back, { model.openEditor(entry) }, { model.delete(entry) })
+                DetailsScreen(entry, health, message, model::back, { model.openEditor(entry) }, { model.delete(entry) }) { ignore ->
+                    if (ignore) model.ignoreAlerts(setOf(entry.id)) else model.restoreAlerts(setOf(entry.id))
+                }
             }
             is Screen.Check -> HealthScreen(
-                entries.orEmpty(), health, scan, model::back, model::checkAllLeaks,
+                entries.orEmpty(), health, scan, message, healthScroll, model::back, model::checkAllLeaks,
+                model::ignoreAlerts, model::restoreAlerts,
             ) { model.openDetails(it.id) }
             is Screen.Edit -> EditScreen(
                 current.entry, current.isNew, model.created, message, back, model::keepDraft, model::save,

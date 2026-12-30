@@ -196,4 +196,13 @@
     </plurals>
     <string name="open_site">Abrir en el navegador</string>
     <string name="no_browser">No se encontró ningún navegador.</string>
+    <string name="same_password_more">Misma contraseña que: %1$s y %2$d más</string>
+    <string name="select">Seleccionar</string>
+    <string name="select_all">Todas</string>
+    <string name="selected_count">Seleccionadas: %1$d</string>
+    <string name="ignore_alerts">Ignorar avisos</string>
+    <string name="restore_alerts">Volver a avisar</string>
+    <string name="ignored_title">Ignoradas (%1$d)</string>
+    <string name="ignored_body">Sin avisos hasta que cambie la contraseña. Vale solo para este teléfono.</string>
+    <string name="ignored_note">Estás ignorando los avisos de esta contraseña.</string>
 </resources>

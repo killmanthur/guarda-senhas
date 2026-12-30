@@ -32,7 +32,8 @@
 - Copiar a senha, com limpeza da área de transferência em cerca de 30 segundos.
 - Preencher e guardar logins de outros apps e sites (Autofill), sempre com a digital, a senha mestra ou as palavras.
 - Criar uma senha forte ao se cadastrar em um site ou app: ela é guardada e preenchida na hora.
-- Avisar de senhas vazadas, repetidas ou fracas, com quantas vezes cada uma apareceu em vazamentos.
+- Avisar de senhas vazadas, repetidas ou fracas, com quantas vezes cada uma apareceu em vazamentos. Dá para ignorar
+  as que não importam, como as de apps em teste, várias de uma vez.
 - Abrir o site de uma senha direto no navegador.
 - Importar o CSV de senhas do Chrome, e exportar no mesmo formato. Exportar pede a digital.
 

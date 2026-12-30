@@ -99,22 +99,28 @@ fun Warning(text: String, onClick: (() -> Unit)? = null) = Note(
     MaterialTheme.colorScheme.tertiaryContainer, MaterialTheme.colorScheme.onTertiaryContainer, onClick,
 )
 
-/** Um conselho, sem o alarme do [Warning]. */
+/** Um conselho, sem o alarme do [Warning]. [open]: se o texto pode ser recolhido, diz se está inteiro. */
 @Composable
-fun Hint(text: String, onClick: (() -> Unit)? = null) = Note(
+fun Hint(text: String, onClick: (() -> Unit)? = null, open: Boolean? = null) = Note(
     text, R.drawable.ic_health,
-    MaterialTheme.colorScheme.surfaceContainerHigh, MaterialTheme.colorScheme.onSurfaceVariant, onClick,
+    MaterialTheme.colorScheme.surfaceContainerHigh, MaterialTheme.colorScheme.onSurfaceVariant, onClick, open,
 )
 
 @Composable
-private fun Note(text: String, icon: Int, background: Color, content: Color, onClick: (() -> Unit)?) = Surface(
+private fun Note(
+    text: String, icon: Int, background: Color, content: Color, onClick: (() -> Unit)?, open: Boolean? = null,
+) = Surface(
     Modifier.fillMaxWidth().clip(MaterialTheme.shapes.small)
         .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier),
     color = background, contentColor = content, shape = MaterialTheme.shapes.small,
 ) {
     Row(Modifier.padding(12.dp), Arrangement.spacedBy(12.dp)) {
         Icon(painterResource(icon), null, Modifier.size(20.dp))
-        Text(text, style = MaterialTheme.typography.bodyMedium)
+        Text(text, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
+        if (open != null) Icon(
+            painterResource(if (open) R.drawable.ic_collapse else R.drawable.ic_expand),
+            stringResource(if (open) R.string.hide else R.string.show), Modifier.size(20.dp),
+        )
     }
 }
 

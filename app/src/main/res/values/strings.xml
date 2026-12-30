@@ -193,4 +193,13 @@
     </plurals>
     <string name="open_site">Open in browser</string>
     <string name="no_browser">No browser found.</string>
+    <string name="same_password_more">Same password as: %1$s and %2$d more</string>
+    <string name="select">Select</string>
+    <string name="select_all">All</string>
+    <string name="selected_count">Selected: %1$d</string>
+    <string name="ignore_alerts">Ignore warnings</string>
+    <string name="restore_alerts">Warn me again</string>
+    <string name="ignored_title">Ignored (%1$d)</string>
+    <string name="ignored_body">No warnings until the password changes. This applies only to this phone.</string>
+    <string name="ignored_note">You are ignoring warnings about this password.</string>
 </resources>

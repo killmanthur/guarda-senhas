@@ -5,6 +5,7 @@ import android.content.Intent
 import android.os.Build
 import android.widget.Toast
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -23,6 +24,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.FloatingActionButtonDefaults
@@ -49,6 +51,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
@@ -193,8 +197,15 @@ private fun EntryList(
 @Composable
 fun EntryRow(
     entry: Entry, onOpen: (Entry) -> Unit, onCopy: ((Entry) -> Unit)?, isLast: Boolean, note: String? = null,
+    onLongClick: (() -> Unit)? = null,
+    /** Nulo fora do modo de seleção. */
+    selected: Boolean? = null,
 ) =
-    Column(Modifier.clickable { onOpen(entry) }.padding(horizontal = 16.dp)) {
+    Column(
+        Modifier.combinedClickable(onLongClick = onLongClick) { onOpen(entry) }
+            .then(if (selected != null) Modifier.semantics { this.selected = selected } else Modifier)
+            .padding(horizontal = 16.dp),
+    ) {
         Row(
             Modifier.padding(vertical = 12.dp),
             horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -213,6 +224,7 @@ fun EntryRow(
                 if (note != null) Muted(note)
             }
             if (onCopy != null) ActionIcon(R.drawable.ic_copy, R.string.copy_password) { onCopy(entry) }
+            if (selected != null) Checkbox(selected, onCheckedChange = null, Modifier.padding(12.dp))
         }
         if (!isLast) HorizontalDivider()
     }
@@ -316,6 +328,7 @@ private fun Notice(text: Int) = Box(Modifier.fillMaxWidth().padding(32.dp), Alig
 @Composable
 fun DetailsScreen(
     entry: Entry, health: Health, message: Message?, onBack: () -> Unit, onEdit: () -> Unit, onDelete: () -> Unit,
+    onIgnoreAlerts: (Boolean) -> Unit,
 ) {
     var confirmDelete by remember { mutableStateOf(false) }
     var visible by remember { mutableStateOf(false) }
@@ -326,7 +339,7 @@ fun DetailsScreen(
             IconTile(iconOf(entry))
             Text(entry.title, style = MaterialTheme.typography.headlineSmall)
         }
-        EntryProblems(entry, health)
+        EntryProblems(entry, health, onIgnoreAlerts)
         Panel {
             if (entry.username.isNotEmpty()) {
                 Value(R.string.field_username, entry.username) {
