@@ -10,6 +10,12 @@
     -->
     <uses-permission android:name="android.permission.INTERNET" />
 
+    <!-- Só para ler o QR code da extensão do Chrome. O Android pergunta na hora. -->
+    <uses-permission android:name="android.permission.CAMERA" />
+    <uses-feature
+        android:name="android.hardware.camera"
+        android:required="false" />
+
     <!-- Ver os apps com ícone na tela inicial, para saber o nome e a assinatura de quem pede uma senha. -->
     <queries>
         <intent>
@@ -66,6 +72,12 @@
             android:name=".leaks.LeakScanJob"
             android:exported="false"
             android:permission="android.permission.BIND_JOB_SERVICE" />
+
+        <!-- O leitor de QR code. Por padrão, a biblioteca o abriria sempre deitado. -->
+        <activity
+            android:name="com.journeyapps.barcodescanner.CaptureActivity"
+            android:screenOrientation="unspecified"
+            tools:replace="android:screenOrientation" />
 
         <!-- Do login antigo do Google, que o app não usa. -->
         <activity

@@ -49,6 +49,8 @@ dependencies {
     implementation(libs.bouncycastle)
     // Só para a pessoa autorizar o acesso à pasta escondida do Drive.
     implementation(libs.play.services.auth)
+    // Lê o QR code da extensão do Chrome no próprio aparelho. O leitor do Google traria telemetria junto.
+    implementation(libs.zxing.android)
     // Diz se uma senha é fácil de adivinhar, sem internet.
     implementation(libs.zxcvbn)
 

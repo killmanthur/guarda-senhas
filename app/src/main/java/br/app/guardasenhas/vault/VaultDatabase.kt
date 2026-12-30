@@ -15,6 +15,8 @@ import androidx.room.Transaction
 import androidx.room.Upsert
 import br.app.guardasenhas.sync.Snapshot
 import kotlinx.coroutines.flow.Flow
+import org.json.JSONArray
+import org.json.JSONObject
 import net.zetetic.database.sqlcipher.SupportOpenHelperFactory
 import java.util.UUID
 
@@ -84,6 +86,37 @@ data class IgnoredAlert(@PrimaryKey val entryId: String, val hash: String) {
     override fun toString() = "IgnoredAlert($entryId)"
 }
 
+/**
+ * Um Chrome que a pessoa conectou. As chaves são só deste PC e somem quando a confiança vence; o [secret] fica, para
+ * reconhecer o próximo pedido dele.
+ */
+@Entity(tableName = "pcs")
+data class Pc(
+    @PrimaryKey val id: String,
+    val name: String,
+    val secret: String,
+    /** A do celular, que o PC usa para chegar às mesmas chaves. */
+    val publicKey: String,
+    /** Nulas se o PC não pode abrir o cofre agora. */
+    val vaultKey: String?,
+    val changesKey: String?,
+    val expiresAt: Long,
+    /** O último pedido respondido. */
+    val lastSeq: Long,
+    /** As últimas respostas a mudanças, em JSON, para a extensão mostrar. */
+    val answers: String = "[]",
+    /** O pedido de abrir que foi recusado; 0 se não houver. */
+    val refusedSeq: Long = 0,
+    /** O arquivo para este PC já está no Drive. */
+    val uploaded: Boolean = false,
+    val uploadedHash: String = "",
+    val writtenAt: Long = 0,
+    /** A pessoa desconectou: falta apagar os arquivos do Drive. */
+    val removed: Boolean = false,
+) {
+    override fun toString() = "Pc($id)"
+}
+
 @Dao
 interface EntryDao {
     @Query("SELECT * FROM entries ORDER BY title COLLATE NOCASE, username COLLATE NOCASE")
@@ -131,6 +164,55 @@ interface EntryDao {
 
     @Query("DELETE FROM ignored_alerts WHERE entryId IN (:entryIds)")
     suspend fun restoreAlerts(entryIds: Collection<String>)
+
+    // --- PCs ---
+
+    @Query("SELECT * FROM pcs WHERE NOT removed ORDER BY name")
+    fun pcs(): Flow<List<Pc>>
+
+    @Query("SELECT * FROM pcs")
+    suspend fun pcList(): List<Pc>
+
+    @Query("SELECT * FROM pcs WHERE id = :id")
+    suspend fun pc(id: String): Pc?
+
+    @Upsert
+    suspend fun savePc(pc: Pc)
+
+    @Query("UPDATE pcs SET removed = 1, vaultKey = NULL, changesKey = NULL WHERE id = :id")
+    suspend fun removePc(id: String)
+
+    @Query("DELETE FROM pcs WHERE id = :id")
+    suspend fun forgetPc(id: String)
+
+    @Query("DELETE FROM pcs")
+    suspend fun forgetAllPcs()
+
+    // As duas abaixo mexem só no que é delas: a pessoa pode aprovar outro pedido enquanto o Drive responde.
+    @Query("UPDATE pcs SET uploaded = 1, uploadedHash = :hash, writtenAt = :writtenAt WHERE id = :id")
+    suspend fun pcUploaded(id: String, hash: String, writtenAt: Long)
+
+    @Query(
+        "UPDATE pcs SET vaultKey = NULL, changesKey = NULL, answers = '[]', uploaded = 0, uploadedHash = '' " +
+            "WHERE id = :id AND expiresAt = :expiresAt",
+    )
+    suspend fun expirePc(id: String, expiresAt: Long)
+
+    @Transaction
+    suspend fun refusePc(id: String, seq: Long) {
+        pc(id)?.let { savePc(it.copy(lastSeq = seq, refusedSeq = seq)) }
+    }
+
+    /** Grava a mudança que o PC pediu, se foi aprovada, junto com a resposta. */
+    @Transaction
+    suspend fun answerPc(id: String, seq: Long, accepted: Boolean, save: Entry? = null, delete: Entry? = null) {
+        if (accepted && save != null) save(save)
+        if (accepted && delete != null) delete(delete)
+        val pc = pc(id) ?: return
+        val old = JSONArray(pc.answers)
+        val answers = (0 until old.length()).map(old::getJSONObject).takeLast(19) + JSONObject().put("seq", seq).put("ok", accepted)
+        savePc(pc.copy(lastSeq = seq, answers = JSONArray(answers).toString()))
+    }
 
     // --- Sincronização ---
 
@@ -188,11 +270,14 @@ interface EntryDao {
 }
 
 @Database(
-    entities = [Entry::class, AppLink::class, Deletion::class, SyncBase::class, SyncState::class, Leak::class, IgnoredAlert::class],
-    version = 5,
+    entities = [
+        Entry::class, AppLink::class, Deletion::class, SyncBase::class, SyncState::class, Leak::class, IgnoredAlert::class,
+        Pc::class,
+    ],
+    version = 6,
     autoMigrations = [
         AutoMigration(from = 1, to = 2), AutoMigration(from = 2, to = 3), AutoMigration(from = 3, to = 4),
-        AutoMigration(from = 4, to = 5),
+        AutoMigration(from = 4, to = 5), AutoMigration(from = 5, to = 6),
     ],
 )
 abstract class VaultDatabase : RoomDatabase() {

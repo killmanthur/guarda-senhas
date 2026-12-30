@@ -202,4 +202,27 @@
     <string name="ignored_title">Ignored (%1$d)</string>
     <string name="ignored_body">No warnings until the password changes. This applies only to this phone.</string>
     <string name="ignored_note">You are ignoring warnings about this password.</string>
+    <string name="pc_title">Chrome on the PC</string>
+    <string name="pc_body">Use your passwords in Chrome with our extension. You approve each PC here, and it is trusted for %1$d days. The master key never leaves the phone.</string>
+    <string name="pc_connect">Read the PC\'s QR code</string>
+    <string name="pc_needs_sync">Turn on Google Drive sync first: the phone and the PC talk through it.</string>
+    <string name="pc_until">Trusted until %1$s</string>
+    <string name="pc_expired">Locked until you approve it again</string>
+    <string name="pc_remove">Disconnect</string>
+    <string name="pc_remove_title">Disconnect %1$s?</string>
+    <string name="pc_remove_body">It loses access the next time the extension goes online. If you no longer trust that PC, also change the passwords it could see.</string>
+    <string name="pc_scan_hint">Point the camera at the QR code on the PC</string>
+    <string name="pc_scan_wrong">This QR code is not from the Guarda Senhas extension.</string>
+    <string name="pc_open_title">%1$s wants to open the vault</string>
+    <string name="pc_open_body">Type the number shown on the PC</string>
+    <string name="pc_open_trust">Trusted PC for %1$d days</string>
+    <string name="pc_approve">Approve</string>
+    <string name="pc_refuse">Refuse</string>
+    <string name="pc_wrong_number">That is not the number on the PC. If you did not ask for this, refuse it.</string>
+    <string name="pc_too_many">Three wrong numbers: the request was refused. Start again on the PC.</string>
+    <string name="pc_wants_add">%1$s wants to add a password</string>
+    <string name="pc_wants_edit">%1$s wants to change a password</string>
+    <string name="pc_wants_delete">%1$s wants to delete a password</string>
+    <string name="pc_new_password">New password</string>
+    <string name="pc_already_deleted">This password is no longer on the phone.</string>
 </resources>

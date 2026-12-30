@@ -73,12 +73,12 @@ data class Snapshot(
             )
         }
 
-        private fun write(entry: Entry) = JSONObject()
+        fun write(entry: Entry) = JSONObject()
             .put("id", entry.id).put("title", entry.title).put("site", entry.site)
             .put("username", entry.username).put("password", entry.password).put("notes", entry.notes)
             .put("createdAt", entry.createdAt).put("updatedAt", entry.updatedAt)
 
-        private fun read(json: JSONObject) = Entry(
+        fun read(json: JSONObject) = Entry(
             id = json.getString("id"), title = json.getString("title"), site = json.getString("site"),
             username = json.getString("username"), password = json.getString("password"), notes = json.getString("notes"),
             createdAt = json.getLong("createdAt"), updatedAt = json.getLong("updatedAt"),

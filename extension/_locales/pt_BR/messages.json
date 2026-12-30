@@ -1,0 +1,161 @@
+{
+  "description": {
+    "message": "Suas senhas do Guarda Senhas no Chrome, aprovadas no celular."
+  },
+  "connect": {
+    "message": "Conectar ao celular"
+  },
+  "connectBody": {
+    "message": "Use no Chrome as senhas do seu celular. Você aprova este PC no celular."
+  },
+  "connectNeeds": {
+    "message": "Antes, ative no app a sincronização com o Google Drive. Aqui, use a mesma conta do Google."
+  },
+  "scan": {
+    "message": "No app, abra Configurações e toque em “Ler o QR code do PC”."
+  },
+  "typeNumber": {
+    "message": "Depois, digite lá este número:"
+  },
+  "waiting": {
+    "message": "Esperando o celular…"
+  },
+  "newCode": {
+    "message": "Novo código"
+  },
+  "approve": {
+    "message": "Abra o Guarda Senhas no celular e digite este número:"
+  },
+  "askAgain": {
+    "message": "Pedir de novo"
+  },
+  "connectAgain": {
+    "message": "Conectar de novo com QR code"
+  },
+  "refused": {
+    "message": "O pedido foi recusado no celular."
+  },
+  "locked": {
+    "message": "Os 15 dias acabaram. Para usar suas senhas aqui de novo, aprove este PC no celular."
+  },
+  "ask": {
+    "message": "Pedir para abrir"
+  },
+  "vault": {
+    "message": "Cofre"
+  },
+  "search": {
+    "message": "Buscar"
+  },
+  "thisSite": {
+    "message": "Este site"
+  },
+  "all": {
+    "message": "Todas"
+  },
+  "nothingFound": {
+    "message": "Nada encontrado."
+  },
+  "empty": {
+    "message": "O cofre está vazio."
+  },
+  "fill": {
+    "message": "Preencher"
+  },
+  "username": {
+    "message": "Usuário ou e-mail"
+  },
+  "password": {
+    "message": "Senha"
+  },
+  "site": {
+    "message": "Site"
+  },
+  "name": {
+    "message": "Nome"
+  },
+  "notes": {
+    "message": "Notas"
+  },
+  "add": {
+    "message": "Nova senha"
+  },
+  "edit": {
+    "message": "Editar"
+  },
+  "delete": {
+    "message": "Apagar"
+  },
+  "deleteTitle": {
+    "message": "Apagar $1?"
+  },
+  "back": {
+    "message": "Voltar"
+  },
+  "copyPassword": {
+    "message": "Copiar senha"
+  },
+  "copyUsername": {
+    "message": "Copiar usuário"
+  },
+  "passwordCopied": {
+    "message": "Senha copiada. Ela fica na área de transferência até você copiar outra coisa."
+  },
+  "usernameCopied": {
+    "message": "Usuário copiado."
+  },
+  "showPassword": {
+    "message": "Mostrar ou esconder a senha"
+  },
+  "needsApproval": {
+    "message": "Só vale depois que você aprovar no celular."
+  },
+  "sendToPhone": {
+    "message": "Enviar para o celular"
+  },
+  "changesWaiting": {
+    "message": "Abra o app no celular para aprovar. Mudanças esperando: $1"
+  },
+  "changeWaiting": {
+    "message": "Uma mudança nesta senha está esperando a sua aprovação no celular."
+  },
+  "changesRefused": {
+    "message": "Mudanças recusadas no celular: $1"
+  },
+  "noLogin": {
+    "message": "Não achei campos de login nesta página. Use o botão de copiar."
+  },
+  "pageChanged": {
+    "message": "A página mudou para outro site. Nada foi preenchido."
+  },
+  "thisPc": {
+    "message": "Este PC"
+  },
+  "thisPcBody": {
+    "message": "Suas senhas ficam neste PC, cifradas, até esse dia. Quem usar este perfil do Chrome consegue abri-las. Você também pode desconectar pelo celular."
+  },
+  "trustedUntil": {
+    "message": "Confiável até $1"
+  },
+  "disconnect": {
+    "message": "Desconectar este PC"
+  },
+  "removed": {
+    "message": "Este PC foi desconectado pelo celular."
+  },
+  "needsSignIn": {
+    "message": "O Chrome precisa de acesso à pasta escondida do seu Google Drive."
+  },
+  "signIn": {
+    "message": "Autorizar"
+  },
+  "driveFailed": {
+    "message": "O Google Drive recusou (código $1)."
+  },
+  "offline": {
+    "message": "Sem conexão com o Google Drive."
+  },
+  "failed": {
+    "message": "Algo deu errado: $1"
+  }
+}

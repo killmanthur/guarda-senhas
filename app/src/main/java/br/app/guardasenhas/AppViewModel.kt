@@ -41,6 +41,10 @@ import br.app.guardasenhas.leaks.hashesOf
 import br.app.guardasenhas.leaks.healthOf
 import br.app.guardasenhas.leaks.isFresh
 import br.app.guardasenhas.leaks.leakHash
+import br.app.guardasenhas.pc.PcCode
+import br.app.guardasenhas.pc.PcRequest
+import br.app.guardasenhas.pc.PcSync
+import br.app.guardasenhas.pc.trustPc
 import br.app.guardasenhas.sync.Drive
 import br.app.guardasenhas.sync.DriveException
 import br.app.guardasenhas.sync.GoogleAccess
@@ -51,7 +55,9 @@ import br.app.guardasenhas.sync.SyncResult
 import br.app.guardasenhas.sync.VaultSync
 import br.app.guardasenhas.vault.AppLink
 import br.app.guardasenhas.vault.Entry
+import br.app.guardasenhas.vault.EntryDao
 import br.app.guardasenhas.vault.IgnoredAlert
+import br.app.guardasenhas.vault.Pc
 import br.app.guardasenhas.vault.SyncState
 import br.app.guardasenhas.vault.Vault
 import br.app.guardasenhas.vault.VaultDatabase
@@ -119,6 +125,12 @@ sealed interface Screen {
     /** Senhas vazadas, repetidas e fracas. [from]: a tela para onde voltar. */
     class Check(val from: Screen) : Screen
 
+    /** Um PC quer abrir o cofre. [from]: a tela para onde voltar. */
+    class OpenPc(val request: PcRequest.Open, val from: Screen) : Screen
+
+    /** Um PC quer criar, mudar ou apagar uma senha. */
+    class ChangeFromPc(val request: PcRequest) : Screen
+
     /** Trocar a senha mestra, ou criar uma se o cofre só tem palavras. */
     data object ChangePassword : Screen
     class DeleteFromDrive(val done: Boolean = false) : Screen
@@ -180,6 +192,17 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     private val _sync = MutableStateFlow(SyncView())
     val sync = _sync.asStateFlow()
+
+    private val _pcs = MutableStateFlow<List<Pc>>(emptyList())
+    val pcs = _pcs.asStateFlow()
+
+    /** O que os PCs pediram e ainda não foi respondido. */
+    private val pcRequests = MutableStateFlow<List<PcRequest>>(emptyList())
+
+    /** Os que a pessoa deixou para depois. Voltam na próxima vez que o cofre abrir. */
+    private val postponed = mutableSetOf<Pair<String, Long>>()
+    private val pcFiles = PcSync.Cache()
+    private var wrongNumbers = 0
 
     /** A tela do Google que a pessoa precisa ver agora. */
     private val _consent = MutableStateFlow<IntentSender?>(null)
@@ -451,6 +474,10 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             strength.forget()
             home = Screen.Entries
             _sync.value = SyncView()
+            _pcs.value = emptyList()
+            pcRequests.value = emptyList()
+            postponed.clear()
+            pcFiles.clear()
             withContext(NonCancellable + Dispatchers.IO) {
                 database = null
                 Vault.close()
@@ -492,7 +519,12 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         entriesJob?.cancel()
         entriesJob = viewModelScope.launch {
             launch { opened.entries().syncStates().collect { state -> _sync.update { it.copy(state = state) } } }
-            if (request == null) launch { watchHealth(opened) }
+            if (request == null) {
+                launch { watchHealth(opened) }
+                launch { opened.entries().pcs().collect { _pcs.value = it } }
+                launch { watchPcRequests() }
+                launch { pollPcs() }
+            }
             opened.entries().all().collect {
                 _entries.value = it
                 if (request == null) checkLeaks(opened, it)
@@ -635,6 +667,97 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         checkLeaks(opened, dao.list())
         if (LeakScan.state.value.running) LeakScanJob.keepAlive(getApplication())
         _outcome.value = entry
+    }
+
+    // --- PCs com a extensão do Chrome ---
+
+    /** Só interrompe a lista: ninguém perde uma edição ou uma leitura porque o PC pediu algo. */
+    private suspend fun watchPcRequests() = combine(_screen, pcRequests, ::Pair).collect { (screen, requests) ->
+        if (screen != Screen.Entries || work?.isActive == true) return@collect
+        when (val next = requests.find { (it.pcId to it.seq) !in postponed }) {
+            null -> Unit
+            is PcRequest.Open -> {
+                wrongNumbers = 0
+                go(Screen.OpenPc(next, from = Screen.Entries))
+            }
+            else -> go(Screen.ChangeFromPc(next))
+        }
+    }
+
+    /** O PC não tem como chamar o celular: com o app aberto, ele olha o Drive de tempos em tempos. */
+    private suspend fun pollPcs() {
+        while (true) {
+            delay(PC_POLL_MILLIS)
+            if (visible && _pcs.value.isNotEmpty() && syncJob?.isActive != true) launchSync()
+        }
+    }
+
+    fun readPcCode(text: String) {
+        // O cofre pode ter trancado enquanto a câmera estava aberta.
+        if (database == null || locking) return
+        val code = PcCode.parse(text) ?: return say(R.string.pc_scan_wrong)
+        touched()
+        wrongNumbers = 0
+        go(Screen.OpenPc(PcRequest.Open(code.id, 1, code.name, code.publicKey, code.number, code.secret), from = Screen.Settings))
+    }
+
+    fun approvePc(activity: Activity, screen: Screen.OpenPc, typed: String) = run(R.string.save_failed) {
+        val request = screen.request
+        if (typed != request.number) {
+            // Sem limite, daria para acertar tentando.
+            if (++wrongNumbers < MAX_WRONG_NUMBERS) return@run say(R.string.pc_wrong_number)
+            answered(request) { it.refusePc(request.pcId, request.seq) }
+            go(screen.from)
+            return@run say(R.string.pc_too_many)
+        }
+        if (!approved(activity, R.string.pc_approve)) return@run
+        answered(request) { it.trustPc(request, System.currentTimeMillis()) }
+        go(screen.from)
+    }
+
+    fun refusePc(screen: Screen.OpenPc) = run(R.string.save_failed) {
+        answered(screen.request) { it.refusePc(screen.request.pcId, screen.request.seq) }
+        go(screen.from)
+    }
+
+    fun answerPcChange(request: PcRequest, accepted: Boolean) = run(R.string.save_failed) {
+        answered(request) { dao ->
+            val now = System.currentTimeMillis()
+            when (request) {
+                is PcRequest.Save -> {
+                    val current = dao.list().find { it.id == request.entry.id }
+                    // O horário é o do celular: com o relógio do PC errado, a mudança venceria ou perderia sempre.
+                    val entry = request.entry.copy(
+                        createdAt = current?.createdAt ?: now, updatedAt = maxOf(now, (current?.updatedAt ?: 0) + 1),
+                    )
+                    dao.answerPc(request.pcId, request.seq, accepted, save = entry)
+                }
+                is PcRequest.Delete ->
+                    dao.answerPc(request.pcId, request.seq, accepted, delete = dao.list().find { it.id == request.entryId })
+                is PcRequest.Open -> Unit
+            }
+        }
+        go(Screen.Entries)
+    }
+
+    private suspend fun answered(request: PcRequest, answer: suspend (EntryDao) -> Unit) {
+        answer(checkNotNull(database).entries())
+        pcRequests.update { all -> all.filterNot { it.pcId == request.pcId && it.seq <= request.seq } }
+        startSync()
+    }
+
+    fun removePc(pc: Pc) = run(R.string.save_failed) {
+        checkNotNull(database).entries().removePc(pc.id)
+        startSync()
+    }
+
+    private suspend fun syncPcs(opened: VaultDatabase) {
+        val dao = opened.entries()
+        if (dao.syncState()?.enabled != true) return
+        val found = withDrive(ask = false) { PcSync(it, pcFiles).run(dao) } ?: return
+        // De novo do banco: a pessoa pode ter respondido enquanto o Drive era lido.
+        val answered = dao.pcList().associate { it.id to it.lastSeq }
+        pcRequests.value = found.filter { it.seq > (answered[it.pcId] ?: Long.MAX_VALUE) }
     }
 
     // --- Importar e exportar ---
@@ -792,13 +915,14 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             dao.saveSyncState(it.copy(enabled = false, uploaded = false, lastSyncAt = 0, deletedElsewhere = false))
         }
         val deleted = try {
-            waiting { withDrive(ask = true) { it.deleteAll() } } != null
+            waiting { withDrive(ask = true) { VaultSync(it).deleteAll() } } != null
         } catch (e: Exception) {
             if (e is CancellationException) throw e
             false
         }
         if (!deleted) return@run say(R.string.drive_delete_failed)
         dao.clearSyncBase()
+        dao.forgetAllPcs()
         _sync.update { it.copy(problem = null) }
         go(Screen.DeleteFromDrive(done = true))
     }
@@ -813,7 +937,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 val found = waiting {
                     withDrive(ask = true) {
                         asked = true
-                        it.find()
+                        VaultSync(it).find()
                     }
                 }
                 if (found != null) go(Screen.Restore(found)) else if (asked) say(R.string.restore_none)
@@ -855,14 +979,28 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     private fun startSync() {
         // No preenchimento a tela fecha em seguida: fica para quando o app for aberto.
         if (request != null || locking) return
-        val opened = database ?: return
+        if (database == null) return
         syncAgain = true
-        if (syncJob?.isActive == true) return
+        if (syncJob?.isActive != true) launchSync()
+    }
+
+    /** Sem [syncAgain], só os PCs: é o que se repete com o app aberto. */
+    private fun launchSync() {
+        val opened = database ?: return
         syncJob = viewModelScope.launch {
-            while (syncAgain) {
-                syncAgain = false
-                syncOnce(opened)
-            }
+            do {
+                if (syncAgain) {
+                    syncAgain = false
+                    syncOnce(opened)
+                }
+                try {
+                    syncPcs(opened)
+                } catch (e: Exception) {
+                    if (e is CancellationException) throw e
+                    // Tenta de novo em segundos. Um problema com o Drive já aparece na sincronização normal.
+                    Log.w("GuardaSenhas", "Falha com os PCs: ${e.javaClass.name}")
+                }
+            } while (syncAgain)
         }
     }
 
@@ -874,9 +1012,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         try {
             val keys = withContext(Dispatchers.IO) { vault.keys() }
             val suffix = getApplication<Application>().getString(R.string.sync_conflict_suffix)
-            val result = withDrive(ask = false) { sync ->
+            val result = withDrive(ask = false) { drive ->
                 // Trocar uma senha enquanto ela é editada faria a edição passar por cima do que chegou.
-                sync.run(
+                VaultSync(drive).run(
                     dao, vault.syncCrypto(), keys, suffix,
                     onNewPassword = {
                         withContext(Dispatchers.IO) { vault.adoptPassword(it) }
@@ -909,15 +1047,15 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     /** Nulo se falta a autorização da pessoa. Só mostra a tela do Google com [ask]. */
-    private suspend fun <T : Any> withDrive(ask: Boolean, block: suspend (VaultSync) -> T?): T? {
+    private suspend fun <T : Any> withDrive(ask: Boolean, block: suspend (Drive) -> T?): T? {
         val token = driveToken(ask) ?: return null
         return try {
-            block(VaultSync(Drive(token)))
+            block(Drive(token))
         } catch (e: DriveException) {
             if (e.status != 401) throw e
             // O acesso venceu: busca outro, uma vez.
             google.forget(token)
-            block(VaultSync(Drive(driveToken(ask) ?: return null)))
+            block(Drive(driveToken(ask) ?: return null))
         }
     }
 
@@ -982,6 +1120,14 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             is Screen.Restore -> go(Screen.Welcome)
             is Screen.Details -> go(home)
             is Screen.Check -> go(current.from)
+            is Screen.OpenPc -> {
+                postponed += current.request.pcId to current.request.seq
+                go(current.from)
+            }
+            is Screen.ChangeFromPc -> {
+                postponed += current.request.pcId to current.request.seq
+                go(Screen.Entries)
+            }
             is Screen.Edit -> {
                 draft = null
                 go(if (current.isNew || current.entry == null) Screen.Entries else Screen.Details(current.entry.id))
@@ -1023,6 +1169,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     private companion object {
         const val IDLE_MILLIS = 2 * 60 * 1000L
         const val FILL_WAIT_MILLIS = 2_000L
+        const val PC_POLL_MILLIS = 5_000L
+        const val MAX_WRONG_NUMBERS = 3
         const val MAX_IMPORT_BYTES = 10 * 1024 * 1024
     }
 }

@@ -1,0 +1,161 @@
+{
+  "description": {
+    "message": "Tus contraseñas de Guarda Senhas en Chrome, aprobadas en el teléfono."
+  },
+  "connect": {
+    "message": "Conectar al teléfono"
+  },
+  "connectBody": {
+    "message": "Usa en Chrome las contraseñas de tu teléfono. Apruebas este PC en el teléfono."
+  },
+  "connectNeeds": {
+    "message": "Antes, activa en la app la sincronización con Google Drive. Aquí, usa la misma cuenta de Google."
+  },
+  "scan": {
+    "message": "En la app, abre Ajustes y toca “Leer el código QR del PC”."
+  },
+  "typeNumber": {
+    "message": "Después, escribe allí este número:"
+  },
+  "waiting": {
+    "message": "Esperando el teléfono…"
+  },
+  "newCode": {
+    "message": "Nuevo código"
+  },
+  "approve": {
+    "message": "Abre Guarda Senhas en el teléfono y escribe este número:"
+  },
+  "askAgain": {
+    "message": "Pedir de nuevo"
+  },
+  "connectAgain": {
+    "message": "Conectar de nuevo con código QR"
+  },
+  "refused": {
+    "message": "La solicitud fue rechazada en el teléfono."
+  },
+  "locked": {
+    "message": "Los 15 días terminaron. Para volver a usar tus contraseñas aquí, aprueba este PC en el teléfono."
+  },
+  "ask": {
+    "message": "Pedir abrir"
+  },
+  "vault": {
+    "message": "Bóveda"
+  },
+  "search": {
+    "message": "Buscar"
+  },
+  "thisSite": {
+    "message": "Este sitio"
+  },
+  "all": {
+    "message": "Todas"
+  },
+  "nothingFound": {
+    "message": "No se encontró nada."
+  },
+  "empty": {
+    "message": "La bóveda está vacía."
+  },
+  "fill": {
+    "message": "Rellenar"
+  },
+  "username": {
+    "message": "Usuario o correo"
+  },
+  "password": {
+    "message": "Contraseña"
+  },
+  "site": {
+    "message": "Sitio"
+  },
+  "name": {
+    "message": "Nombre"
+  },
+  "notes": {
+    "message": "Notas"
+  },
+  "add": {
+    "message": "Nueva contraseña"
+  },
+  "edit": {
+    "message": "Editar"
+  },
+  "delete": {
+    "message": "Eliminar"
+  },
+  "deleteTitle": {
+    "message": "¿Eliminar $1?"
+  },
+  "back": {
+    "message": "Volver"
+  },
+  "copyPassword": {
+    "message": "Copiar contraseña"
+  },
+  "copyUsername": {
+    "message": "Copiar usuario"
+  },
+  "passwordCopied": {
+    "message": "Contraseña copiada. Queda en el portapapeles hasta que copies otra cosa."
+  },
+  "usernameCopied": {
+    "message": "Usuario copiado."
+  },
+  "showPassword": {
+    "message": "Mostrar u ocultar la contraseña"
+  },
+  "needsApproval": {
+    "message": "Solo tiene efecto cuando lo apruebes en el teléfono."
+  },
+  "sendToPhone": {
+    "message": "Enviar al teléfono"
+  },
+  "changesWaiting": {
+    "message": "Abre la app en el teléfono para aprobar. Cambios en espera: $1"
+  },
+  "changeWaiting": {
+    "message": "Un cambio en esta contraseña espera tu aprobación en el teléfono."
+  },
+  "changesRefused": {
+    "message": "Cambios rechazados en el teléfono: $1"
+  },
+  "noLogin": {
+    "message": "No encontré campos de inicio de sesión en esta página. Usa el botón de copiar."
+  },
+  "pageChanged": {
+    "message": "La página cambió a otro sitio. No se rellenó nada."
+  },
+  "thisPc": {
+    "message": "Este PC"
+  },
+  "thisPcBody": {
+    "message": "Tus contraseñas quedan en este PC, cifradas, hasta ese día. Quien use este perfil de Chrome puede abrirlas. También puedes desconectarlo desde el teléfono."
+  },
+  "trustedUntil": {
+    "message": "Confiable hasta el $1"
+  },
+  "disconnect": {
+    "message": "Desconectar este PC"
+  },
+  "removed": {
+    "message": "Este PC fue desconectado desde el teléfono."
+  },
+  "needsSignIn": {
+    "message": "Chrome necesita acceso a la carpeta oculta de tu Google Drive."
+  },
+  "signIn": {
+    "message": "Autorizar"
+  },
+  "driveFailed": {
+    "message": "Google Drive lo rechazó (código $1)."
+  },
+  "offline": {
+    "message": "Sin conexión con Google Drive."
+  },
+  "failed": {
+    "message": "Algo salió mal: $1"
+  }
+}
