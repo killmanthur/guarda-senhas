@@ -1,6 +1,7 @@
 package br.app.guardasenhas.ui
 
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -9,6 +10,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.AlertDialog
@@ -39,6 +41,8 @@ import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import br.app.guardasenhas.Message
 import br.app.guardasenhas.R
+import br.app.guardasenhas.Screen
+import br.app.guardasenhas.autofill.appPackageOf
 import br.app.guardasenhas.vault.Entry
 import java.util.UUID
 
@@ -50,13 +54,16 @@ fun EntriesScreen(
     onLock: () -> Unit,
     onAdd: () -> Unit,
     onOpen: (Entry) -> Unit,
+    onSettings: () -> Unit,
 ) {
-    var query by remember { mutableStateOf("") }
     Scaffold(
         topBar = {
             TopAppBar(
                 title = { Text(stringResource(R.string.app_name)) },
                 actions = {
+                    IconButton(onSettings) {
+                        Icon(painterResource(R.drawable.ic_settings), stringResource(R.string.settings))
+                    }
                     IconButton(onLock) {
                         Icon(painterResource(R.drawable.ic_lock), stringResource(R.string.lock_now))
                     }
@@ -74,33 +81,86 @@ fun EntriesScreen(
             when {
                 entries == null -> Unit
                 entries.isEmpty() -> Notice(R.string.empty)
-                else -> {
-                    OutlinedTextField(
-                        value = query,
-                        onValueChange = { query = it },
-                        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
-                        label = { Text(stringResource(R.string.search)) },
-                        singleLine = true,
-                    )
-                    val found = entries.filter { entry ->
-                        listOf(entry.title, entry.site, entry.username).any { it.contains(query.trim(), ignoreCase = true) }
-                    }
-                    if (found.isEmpty()) Notice(R.string.no_results)
-                    // Espaço no fim para o botão + não cobrir a última senha.
-                    LazyColumn(contentPadding = PaddingValues(bottom = 88.dp)) {
-                        items(found, key = { it.id }) { entry ->
-                            ListItem(
-                                headlineContent = { Text(entry.title) },
-                                supportingContent = { Text(entry.username.ifEmpty { entry.site }) },
-                                modifier = Modifier.clickable { onOpen(entry) },
-                            )
-                        }
-                    }
-                }
+                else -> EntryList(entries, onOpen)
             }
         }
     }
 }
+
+/** Busca e lista. [header] rola junto, acima das senhas. */
+@Composable
+private fun EntryList(entries: List<Entry>, onOpen: (Entry) -> Unit, header: LazyListScope.() -> Unit = {}) {
+    var query by remember { mutableStateOf("") }
+    val found = entries.filter { entry ->
+        listOf(entry.title, entry.site, entry.username).any { it.contains(query.trim(), ignoreCase = true) }
+    }
+    // Espaço no fim para o botão + não cobrir a última senha.
+    LazyColumn(contentPadding = PaddingValues(bottom = 88.dp)) {
+        header()
+        item {
+            OutlinedTextField(
+                value = query,
+                onValueChange = { query = it },
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+                label = { Text(stringResource(R.string.search)) },
+                singleLine = true,
+            )
+        }
+        if (found.isEmpty()) item { Notice(R.string.no_results) }
+        items(found, key = { it.id }) { EntryRow(it, onOpen) }
+    }
+}
+
+@Composable
+private fun EntryRow(entry: Entry, onOpen: (Entry) -> Unit) = ListItem(
+    headlineContent = { Text(entry.title) },
+    supportingContent = { Text(entry.username.ifEmpty { displaySite(entry.site) }) },
+    modifier = Modifier.clickable { onOpen(entry) },
+)
+
+/** Endereço de app do Chrome (android://certificado@pacote/) vira só o nome do pacote. */
+private fun displaySite(site: String) = appPackageOf(site) ?: site
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun PickScreen(state: Screen.Pick, entries: List<Entry>, message: Message?, onLeave: () -> Unit, onPick: (Entry) -> Unit) =
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                title = { Text(stringResource(R.string.pick_title)) },
+                actions = { TextButton(onLeave) { Text(stringResource(R.string.cancel)) } },
+            )
+        },
+    ) { padding ->
+        val requester = state.requester
+        val others = entries.filter { entry -> state.matching.none { it.id == entry.id } }
+        Column(Modifier.fillMaxSize().padding(padding).imePadding()) {
+            EntryList(others, onPick) {
+                item {
+                    Column(Modifier.padding(horizontal = 16.dp), Arrangement.spacedBy(12.dp)) {
+                        MessageText(message)
+                        val host = requester.host
+                        if (host != null && !requester.hostIsTrusted) {
+                            Warning(stringResource(R.string.pick_untrusted, requester.label, host))
+                        } else if (state.matching.isEmpty()) {
+                            Text(stringResource(R.string.pick_none, host ?: requester.label))
+                            if (host == null) Text(stringResource(R.string.pick_remember, requester.packageName))
+                        } else {
+                            Text(stringResource(R.string.pick_some, host ?: requester.label))
+                        }
+                    }
+                }
+                items(state.matching, key = { it.id }) { EntryRow(it, onPick) }
+                if (state.matching.isNotEmpty()) item {
+                    Text(
+                        stringResource(R.string.pick_others),
+                        Modifier.padding(start = 16.dp, top = 16.dp),
+                        style = MaterialTheme.typography.titleSmall,
+                    )
+                }
+            }
+        }
+    }
 
 @Composable
 private fun Notice(text: Int) = Box(Modifier.fillMaxWidth().padding(32.dp), Alignment.Center) {
@@ -112,7 +172,7 @@ fun DetailsScreen(entry: Entry, message: Message?, onBack: () -> Unit, onEdit: (
     var confirmDelete by remember { mutableStateOf(false) }
     var visible by remember { mutableStateOf(false) }
     Page(entry.title, onBack, actions = { TextButton(onEdit) { Text(stringResource(R.string.edit)) } }) {
-        Value(R.string.field_site, entry.site)
+        Value(R.string.field_site, displaySite(entry.site))
         Value(R.string.field_username, entry.username)
         Column {
             Label(R.string.field_password)
@@ -161,7 +221,7 @@ private fun Label(label: Int) = Text(
 )
 
 @Composable
-fun EditScreen(entry: Entry?, message: Message?, onBack: () -> Unit, onSave: (Entry) -> Unit) {
+fun EditScreen(entry: Entry?, isNew: Boolean, message: Message?, onBack: () -> Unit, onSave: (Entry) -> Unit) {
     var title by remember { mutableStateOf(entry?.title.orEmpty()) }
     var site by remember { mutableStateOf(entry?.site.orEmpty()) }
     var username by remember { mutableStateOf(entry?.username.orEmpty()) }
@@ -182,7 +242,7 @@ fun EditScreen(entry: Entry?, message: Message?, onBack: () -> Unit, onSave: (En
     }
 
     Page(
-        stringResource(if (entry == null) R.string.add else R.string.edit),
+        stringResource(if (isNew) R.string.add else R.string.edit),
         onBack,
         // Na barra, e não no fim do formulário, para o teclado aberto não esconder o botão.
         actions = {

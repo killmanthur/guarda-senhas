@@ -67,8 +67,15 @@ class Vault(private val context: Context) {
     fun masterKeyFromRecovery(entropy: ByteArray): ByteArray =
         VaultCrypto.unwrapWithRecovery(checkNotNull(readKeys()?.recovery), entropy)
 
-    fun openDatabase(masterKey: ByteArray): VaultDatabase =
-        VaultDatabase.open(context, VaultCrypto.databaseKey(masterKey))
+    /** Quem abre fecha com [close]: o app e o preenchimento automático dividem o mesmo banco aberto. */
+    fun openDatabase(masterKey: ByteArray): VaultDatabase = synchronized(Companion) {
+        val database = shared ?: VaultDatabase.open(context, VaultCrypto.databaseKey(masterKey)).also { shared = it }
+        users++
+        database
+    }
+
+    /** Confere que a digital acabou de liberar a chave deste cofre. */
+    fun verifyBiometric(cipher: Cipher) = cipher.doFinal(checkNotNull(readKeys()?.biometric).wrapped).fill(0)
 
     /** Esquece a cópia antiga antes de a chave do Keystore ser trocada, para nunca sobrar um par que não combina. */
     fun clearBiometric() = writeKeys(checkNotNull(readKeys()).withBiometric(null))
@@ -93,6 +100,18 @@ class Vault(private val context: Context) {
         } catch (e: Exception) {
             file.failWrite(out)
             throw e
+        }
+    }
+
+    companion object {
+        private var shared: VaultDatabase? = null
+        private var users = 0
+
+        fun close() = synchronized(this) {
+            if (--users == 0) {
+                shared?.close()
+                shared = null
+            }
         }
     }
 }

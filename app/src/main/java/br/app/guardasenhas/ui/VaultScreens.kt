@@ -74,12 +74,12 @@ fun WelcomeScreen(message: Message?, onCreate: (withPassword: Boolean, wordCount
             }
         }
         Warning(
-            when {
+            stringResource(when {
                 withPassword && withWords -> R.string.warn_both
                 withPassword -> R.string.warn_password_only
                 withWords -> R.string.warn_words_only
                 else -> R.string.warn_none
-            },
+            }),
         )
         Button(
             { onCreate(withPassword, wordCount.takeIf { withWords }) },
@@ -90,12 +90,12 @@ fun WelcomeScreen(message: Message?, onCreate: (withPassword: Boolean, wordCount
     }
 
 @Composable
-private fun Warning(text: Int) = Surface(
+fun Warning(text: String) = Surface(
     Modifier.fillMaxWidth(),
     color = MaterialTheme.colorScheme.errorContainer,
     shape = MaterialTheme.shapes.medium,
 ) {
-    Text(stringResource(text), Modifier.padding(16.dp))
+    Text(text, Modifier.padding(16.dp))
 }
 
 @Composable
@@ -135,7 +135,7 @@ fun NewPasswordScreen(
     var password by remember { mutableStateOf("") }
     var repeated by remember { mutableStateOf("") }
     Text(stringResource(R.string.new_password_body, MasterPassword.MIN_LENGTH))
-    if (!hasWords) Warning(R.string.warn_password_only)
+    if (!hasWords) Warning(stringResource(R.string.warn_password_only))
     PasswordField(R.string.master_password, password) { password = it }
     PasswordField(R.string.repeat_password, repeated) { repeated = it }
     MessageText(message)

@@ -15,8 +15,8 @@
 </div>
 
 > [!WARNING]
-> **Em desenvolvimento.** Ainda não há exportação nem sincronização: se você desinstalar o app, limpar os dados dele ou
-> perder o celular, as senhas se perdem, **mesmo com a senha mestra ou as palavras de recuperação**. Não deixe nele a única cópia de uma senha.
+> **Em desenvolvimento.** Ainda não há sincronização: se você desinstalar o app, limpar os dados dele ou perder o celular, as
+> senhas se perdem, **mesmo com a senha mestra ou as palavras de recuperação**. Não deixe nele a única cópia de uma senha.
 
 ## O que já funciona
 
@@ -26,10 +26,11 @@
   inglês ou espanhol) ou as duas coisas.
 - Criar, buscar, ver, editar e apagar senhas.
 - Prints, gravação de tela e miniatura nos apps recentes bloqueados.
+- Preencher e guardar logins de outros apps e sites (Autofill), sempre com a digital, a senha mestra ou as palavras.
+- Importar o CSV de senhas do Chrome, e exportar no mesmo formato. Exportar pede a digital.
 
 ## Próximos passos
 
-- [ ] Preenchimento automático (Autofill) e importar/exportar o CSV do Chrome
 - [ ] Trancar sozinho quando parado e copiar senha com limpeza em 30 s
 - [ ] Sincronização criptografada na pasta oculta do Google Drive
 - [ ] Alerta de senha vazada, fraca ou repetida, com o Have I Been Pwned
@@ -63,6 +64,18 @@ flowchart LR
 
 **Limites de hoje:** depois de aberto, o cofre só tranca pelo botão do cadeado ou quando o Android encerra o app. Um celular
 com root ou com um app malicioso de acessibilidade pode ler o que aparece na tela.
+
+## Como o preenchimento funciona
+
+- A sugestão que aparece no outro app diz só "Guarda Senhas". O cofre continua trancado até você usar a digital.
+- **Sites:** a senha é oferecida no endereço salvo e nos subdomínios dele, só em páginas https e só em navegadores conhecidos.
+  Qualquer app pode dizer que está mostrando o site do seu banco; nesse caso, aparece um aviso e nada é sugerido.
+- **Apps:** na primeira vez você escolhe a senha. A escolha vale para aquele app com aquela assinatura: uma cópia falsa, com o
+  mesmo nome, não recebe nada.
+- No Chrome, ative também *Configurações → Serviços de preenchimento automático → Preencher com outro serviço*.
+- Foi testado em emulador com apps de teste, ainda não no Chrome de verdade. Não há sugestões dentro do teclado.
+
+O **CSV não tem proteção nenhuma**: quem abrir o arquivo vê todas as senhas. Depois de importar ou exportar, o app oferece apagá-lo.
 
 ## Compilar
 

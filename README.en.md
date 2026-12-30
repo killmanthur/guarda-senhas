@@ -11,8 +11,8 @@
 </div>
 
 > [!WARNING]
-> **Work in progress.** There is no export or sync yet: if you uninstall the app, clear its data or lose the phone, the
-> passwords are gone, **even if you have the master password or the recovery words**. Don't keep the only copy of a password in it.
+> **Work in progress.** There is no sync yet: if you uninstall the app, clear its data or lose your phone, the passwords are
+> gone, **even with the master password or the recovery words**. Do not keep the only copy of a password in it.
 
 ## What works today
 
@@ -22,10 +22,11 @@
   Spanish), or both.
 - Create, search, view, edit and delete passwords.
 - Screenshots, screen recording and the recent-apps thumbnail are blocked.
+- Fill and save logins from other apps and sites (Autofill), always with your fingerprint, master password or words.
+- Import Chrome's password CSV, and export in the same format. Exporting asks for your fingerprint.
 
 ## Next steps
 
-- [ ] Autofill, and Chrome CSV import/export
 - [ ] Auto-lock when idle, and copy with the clipboard cleared after 30 s
 - [ ] Encrypted sync in Google Drive's hidden app folder
 - [ ] Leaked, weak and reused password alerts, with Have I Been Pwned
@@ -48,6 +49,18 @@
 
 **Current limits:** once open, the vault only locks with the padlock button or when Android ends the app. A rooted phone or a
 malicious accessibility app can read what is on screen.
+
+## How autofill works
+
+- The suggestion shown inside the other app only says "Guarda Senhas". The vault stays locked until you use your fingerprint.
+- **Sites:** a password is offered on the saved address and its subdomains, only on https pages and only in known browsers. Any
+  app can claim to be showing your bank's site; in that case you see a warning and nothing is suggested.
+- **Apps:** the first time, you choose the password. The choice is tied to that app and its signature: a fake copy with the same
+  name gets nothing.
+- In Chrome, also turn on *Settings → Autofill services → Autofill using another service*.
+- It was tested on an emulator with test apps, not yet in real Chrome. There are no suggestions inside the keyboard.
+
+The **CSV has no protection at all**: anyone who opens the file sees every password. After importing or exporting, the app offers to delete it.
 
 ## Build
 

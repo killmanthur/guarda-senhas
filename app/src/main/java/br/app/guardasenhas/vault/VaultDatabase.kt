@@ -1,9 +1,12 @@
 package br.app.guardasenhas.vault
 
 import android.content.Context
+import androidx.room.AutoMigration
 import androidx.room.Dao
 import androidx.room.Database
 import androidx.room.Entity
+import androidx.room.ForeignKey
+import androidx.room.Insert
 import androidx.room.PrimaryKey
 import androidx.room.Query
 import androidx.room.Room
@@ -29,6 +32,14 @@ data class Entry(
     override fun toString() = "Entry($id)"
 }
 
+/** App em que a pessoa escolheu usar uma senha, para oferecê-la direto da próxima vez. */
+@Entity(
+    tableName = "app_links",
+    primaryKeys = ["entryId", "packageName", "certificate"],
+    foreignKeys = [ForeignKey(Entry::class, ["id"], ["entryId"], onDelete = ForeignKey.CASCADE)],
+)
+data class AppLink(val entryId: String, val packageName: String, val certificate: String)
+
 @Dao
 interface EntryDao {
     @Query("SELECT * FROM entries ORDER BY title COLLATE NOCASE, username COLLATE NOCASE")
@@ -37,11 +48,20 @@ interface EntryDao {
     @Upsert
     suspend fun save(entry: Entry)
 
+    @Insert
+    suspend fun addAll(entries: List<Entry>)
+
+    @Query("SELECT * FROM app_links")
+    suspend fun links(): List<AppLink>
+
+    @Upsert
+    suspend fun saveLinks(links: List<AppLink>)
+
     @Query("DELETE FROM entries WHERE id = :id")
     suspend fun delete(id: String)
 }
 
-@Database(entities = [Entry::class], version = 1)
+@Database(entities = [Entry::class, AppLink::class], version = 2, autoMigrations = [AutoMigration(from = 1, to = 2)])
 abstract class VaultDatabase : RoomDatabase() {
     abstract fun entries(): EntryDao
 
