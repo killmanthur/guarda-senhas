@@ -167,7 +167,6 @@ fun EditScreen(entry: Entry?, message: Message?, onBack: () -> Unit, onSave: (En
     var username by remember { mutableStateOf(entry?.username.orEmpty()) }
     var password by remember { mutableStateOf(entry?.password.orEmpty()) }
     var notes by remember { mutableStateOf(entry?.notes.orEmpty()) }
-    var visible by remember { mutableStateOf(false) }
 
     fun save() {
         val now = System.currentTimeMillis()
@@ -196,22 +195,29 @@ fun EditScreen(entry: Entry?, message: Message?, onBack: () -> Unit, onSave: (En
         Field(R.string.field_title, title) { title = it }
         Field(R.string.field_site, site, KeyboardType.Uri) { site = it }
         Field(R.string.field_username, username, KeyboardType.Email) { username = it }
-        OutlinedTextField(
-            value = password,
-            onValueChange = { password = it },
-            modifier = Modifier.fillMaxWidth(),
-            label = { Text(stringResource(R.string.field_password)) },
-            singleLine = true,
-            visualTransformation = if (visible) VisualTransformation.None else PasswordVisualTransformation(),
-            keyboardOptions = KeyboardOptions(autoCorrectEnabled = false, keyboardType = KeyboardType.Password),
-            trailingIcon = {
-                TextButton({ visible = !visible }) {
-                    Text(stringResource(if (visible) R.string.hide else R.string.show))
-                }
-            },
-        )
+        PasswordField(R.string.field_password, password) { password = it }
         Field(R.string.field_notes, notes, singleLine = false) { notes = it }
     }
+}
+
+/** Campo de senha com botão de mostrar. */
+@Composable
+fun PasswordField(label: Int, value: String, onChange: (String) -> Unit) {
+    var visible by remember { mutableStateOf(false) }
+    OutlinedTextField(
+        value = value,
+        onValueChange = onChange,
+        modifier = Modifier.fillMaxWidth(),
+        label = { Text(stringResource(label)) },
+        singleLine = true,
+        visualTransformation = if (visible) VisualTransformation.None else PasswordVisualTransformation(),
+        keyboardOptions = KeyboardOptions(autoCorrectEnabled = false, keyboardType = KeyboardType.Password),
+        trailingIcon = {
+            TextButton({ visible = !visible }) {
+                Text(stringResource(if (visible) R.string.hide else R.string.show))
+            }
+        },
+    )
 }
 
 @Composable

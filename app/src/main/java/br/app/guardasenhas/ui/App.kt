@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -29,6 +30,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Dialog
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import br.app.guardasenhas.AppViewModel
 import br.app.guardasenhas.Message
@@ -40,10 +42,12 @@ fun App(model: AppViewModel) {
     val screen by model.screen.collectAsStateWithLifecycle()
     val message by model.message.collectAsStateWithLifecycle()
     val entries by model.entries.collectAsStateWithLifecycle()
+    val busy by model.busy.collectAsStateWithLifecycle()
     val activity = checkNotNull(LocalActivity.current)
 
     val canGoBack = when (screen) {
-        is Screen.ShowWords, is Screen.ConfirmWords, Screen.EnterWords, is Screen.Details, is Screen.Edit -> true
+        is Screen.NewPassword, is Screen.ShowWords, is Screen.ConfirmWords, Screen.EnterPassword, Screen.EnterWords,
+        is Screen.Details, is Screen.Edit -> true
         else -> false
     }
     BackHandler(enabled = canGoBack, onBack = model::back)
@@ -53,14 +57,20 @@ fun App(model: AppViewModel) {
         when (val current = screen) {
             Screen.Loading -> Unit
             Screen.Damaged -> DamagedScreen()
-            Screen.Welcome -> WelcomeScreen(message) { model.startCreation(activity, it) }
+            Screen.Welcome -> WelcomeScreen(message) { withPassword, wordCount ->
+                model.startCreation(activity, withPassword, wordCount)
+            }
+            is Screen.NewPassword -> NewPasswordScreen(current.wordCount != null, message, model::back) { password, again ->
+                model.choosePassword(activity, current, password, again)
+            }
             is Screen.ShowWords -> ShowWordsScreen(current.words, model::back) { model.confirmWords(current.words) }
             is Screen.ConfirmWords -> ConfirmWordsScreen(current.positions, message, model::back) {
                 model.finishCreation(activity, current, it)
             }
             is Screen.Locked -> LockedScreen(
-                current.fingerprintWorks, current.askNow, message, { model.unlock(activity) }, model::openWordEntry,
+                current, message, { model.unlock(activity) }, model::openPasswordEntry, model::openWordEntry,
             )
+            Screen.EnterPassword -> EnterPasswordScreen(message, model::back) { model.unlockWithPassword(activity, it) }
             Screen.EnterWords -> EnterWordsScreen(message, model::back) { model.unlockWithWords(activity, it) }
             Screen.Entries -> EntriesScreen(
                 entries, message, model::lock, { model.openEditor(null) }, { model.openDetails(it.id) },
@@ -71,6 +81,7 @@ fun App(model: AppViewModel) {
             is Screen.Edit -> EditScreen(current.entry, message, model::back, model::save)
         }
     }
+    if (busy) Dialog(onDismissRequest = {}) { CircularProgressIndicator() }
 }
 
 /** Moldura das telas: barra no topo e conteúdo que rola e desvia do teclado. */

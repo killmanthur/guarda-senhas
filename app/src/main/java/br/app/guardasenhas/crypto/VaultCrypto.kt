@@ -7,8 +7,9 @@ import com.google.crypto.tink.subtle.Random
 /**
  * As contas com chaves, todas feitas pelo Tink.
  *
- * O cofre tem uma chave mestra sorteada. Ela nunca é guardada aberta: ficam no aparelho duas cópias
- * cifradas, uma pela digital ([BiometricKey]) e outra pelas palavras de recuperação (aqui).
+ * O cofre tem uma chave mestra sorteada. Ela nunca é guardada aberta: ficam no aparelho cópias cifradas,
+ * uma pela digital ([BiometricKey]) e outra pela senha mestra ([MasterPassword]), pelas palavras de
+ * recuperação (aqui) ou por ambas.
  */
 object VaultCrypto {
     private const val KEY_SIZE = 32

@@ -7,9 +7,12 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Button
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Surface
@@ -36,6 +39,8 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.withResumed
 import br.app.guardasenhas.Message
 import br.app.guardasenhas.R
+import br.app.guardasenhas.Screen
+import br.app.guardasenhas.crypto.MasterPassword
 
 // Nas telas com segredo usa-se remember, e não rememberSaveable: este entregaria o texto digitado ao sistema.
 
@@ -52,29 +57,64 @@ fun DamagedScreen() = Page(stringResource(R.string.damaged_title)) {
 }
 
 @Composable
-fun WelcomeScreen(message: Message?, onCreate: (wordCount: Int) -> Unit) = Page(stringResource(R.string.app_name)) {
-    var wordCount by remember { mutableIntStateOf(12) }
-    Text(stringResource(R.string.welcome_title), style = MaterialTheme.typography.headlineMedium)
-    Text(stringResource(R.string.welcome_body))
-    Text(stringResource(R.string.words_how_many), style = MaterialTheme.typography.titleMedium)
-    Column(Modifier.selectableGroup()) {
-        WordCountOption(R.string.words_12, R.string.words_12_hint, wordCount == 12) { wordCount = 12 }
-        WordCountOption(R.string.words_24, R.string.words_24_hint, wordCount == 24) { wordCount = 24 }
+fun WelcomeScreen(message: Message?, onCreate: (withPassword: Boolean, wordCount: Int?) -> Unit) =
+    Page(stringResource(R.string.app_name)) {
+        var withPassword by remember { mutableStateOf(true) }
+        var withWords by remember { mutableStateOf(false) }
+        var wordCount by remember { mutableIntStateOf(12) }
+        Text(stringResource(R.string.welcome_title), style = MaterialTheme.typography.headlineMedium)
+        Text(stringResource(R.string.welcome_body))
+        Text(stringResource(R.string.recovery_question), style = MaterialTheme.typography.titleMedium)
+        Column {
+            RecoveryOption(R.string.use_password, R.string.use_password_hint, withPassword) { withPassword = it }
+            RecoveryOption(R.string.use_words, R.string.use_words_hint, withWords) { withWords = it }
+            if (withWords) Column(Modifier.selectableGroup().padding(start = 36.dp)) {
+                WordCountOption(R.string.words_12, R.string.words_12_hint, wordCount == 12) { wordCount = 12 }
+                WordCountOption(R.string.words_24, R.string.words_24_hint, wordCount == 24) { wordCount = 24 }
+            }
+        }
+        Warning(
+            when {
+                withPassword && withWords -> R.string.warn_both
+                withPassword -> R.string.warn_password_only
+                withWords -> R.string.warn_words_only
+                else -> R.string.warn_none
+            },
+        )
+        Button(
+            { onCreate(withPassword, wordCount.takeIf { withWords }) },
+            Modifier.fillMaxWidth(),
+            enabled = withPassword || withWords,
+        ) { Text(stringResource(R.string.create_vault)) }
+        MessageText(message)
     }
-    Button({ onCreate(wordCount) }, Modifier.fillMaxWidth()) { Text(stringResource(R.string.create_vault)) }
-    MessageText(message)
+
+@Composable
+private fun Warning(text: Int) = Surface(
+    Modifier.fillMaxWidth(),
+    color = MaterialTheme.colorScheme.errorContainer,
+    shape = MaterialTheme.shapes.medium,
+) {
+    Text(stringResource(text), Modifier.padding(16.dp))
 }
 
 @Composable
-private fun WordCountOption(title: Int, hint: Int, selected: Boolean, onClick: () -> Unit) = Row(
-    Modifier
-        .fillMaxWidth()
-        .selectable(selected, role = Role.RadioButton, onClick = onClick)
-        .padding(vertical = 8.dp),
+private fun RecoveryOption(title: Int, hint: Int, checked: Boolean, onChange: (Boolean) -> Unit) = OptionRow(
+    title, hint, Modifier.toggleable(checked, role = Role.Checkbox, onValueChange = onChange),
+) { Checkbox(checked, onCheckedChange = null) }
+
+@Composable
+private fun WordCountOption(title: Int, hint: Int, selected: Boolean, onClick: () -> Unit) = OptionRow(
+    title, hint, Modifier.selectable(selected, role = Role.RadioButton, onClick = onClick),
+) { RadioButton(selected, onClick = null) }
+
+@Composable
+private fun OptionRow(title: Int, hint: Int, modifier: Modifier, control: @Composable () -> Unit) = Row(
+    modifier.fillMaxWidth().padding(vertical = 8.dp),
     verticalAlignment = Alignment.CenterVertically,
     horizontalArrangement = Arrangement.spacedBy(12.dp),
 ) {
-    RadioButton(selected, onClick = null)
+    control()
     Column {
         Text(stringResource(title))
         Text(
@@ -84,6 +124,38 @@ private fun WordCountOption(title: Int, hint: Int, selected: Boolean, onClick: (
         )
     }
 }
+
+@Composable
+fun NewPasswordScreen(
+    hasWords: Boolean,
+    message: Message?,
+    onBack: () -> Unit,
+    onDone: (password: String, repeated: String) -> Unit,
+) = Page(stringResource(R.string.new_password_title), onBack) {
+    var password by remember { mutableStateOf("") }
+    var repeated by remember { mutableStateOf("") }
+    Text(stringResource(R.string.new_password_body, MasterPassword.MIN_LENGTH))
+    if (!hasWords) Warning(R.string.warn_password_only)
+    PasswordField(R.string.master_password, password) { password = it }
+    PasswordField(R.string.repeat_password, repeated) { repeated = it }
+    MessageText(message)
+    Button(
+        { onDone(password, repeated) },
+        Modifier.fillMaxWidth(),
+        enabled = password.isNotEmpty() && repeated.isNotEmpty(),
+    ) { Text(stringResource(if (hasWords) R.string.next else R.string.confirm_finish)) }
+}
+
+@Composable
+fun EnterPasswordScreen(message: Message?, onBack: () -> Unit, onOpen: (String) -> Unit) =
+    Page(stringResource(R.string.master_password), onBack) {
+        var password by remember { mutableStateOf("") }
+        PasswordField(R.string.master_password, password) { password = it }
+        MessageText(message)
+        Button({ onOpen(password) }, Modifier.fillMaxWidth(), enabled = password.isNotEmpty()) {
+            Text(stringResource(R.string.open_vault))
+        }
+    }
 
 @Composable
 fun ShowWordsScreen(words: List<String>, onBack: () -> Unit, onDone: () -> Unit) =
@@ -135,22 +207,26 @@ fun ConfirmWordsScreen(
 
 @Composable
 fun LockedScreen(
-    fingerprintWorks: Boolean,
-    askNow: Boolean,
+    state: Screen.Locked,
     message: Message?,
     onUnlock: () -> Unit,
+    onUsePassword: () -> Unit,
     onUseWords: () -> Unit,
 ) = Page(stringResource(R.string.locked_title)) {
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     // O Android recusa o pedido de digital se a tela ainda não estiver em primeiro plano.
-    if (fingerprintWorks && askNow) LaunchedEffect(Unit) { lifecycle.withResumed(onUnlock) }
+    if (state.fingerprintWorks && state.askNow) LaunchedEffect(Unit) { lifecycle.withResumed(onUnlock) }
 
-    if (fingerprintWorks) {
+    if (state.fingerprintWorks) {
         Button(onUnlock, Modifier.fillMaxWidth()) { Text(stringResource(R.string.unlock)) }
-        TextButton(onUseWords, Modifier.fillMaxWidth()) { Text(stringResource(R.string.unlock_words)) }
     } else {
-        Text(stringResource(R.string.locked_need_words))
-        Button(onUseWords, Modifier.fillMaxWidth()) { Text(stringResource(R.string.unlock_words)) }
+        Text(stringResource(R.string.locked_no_fingerprint))
+    }
+    if (state.hasPassword) OutlinedButton(onUsePassword, Modifier.fillMaxWidth()) {
+        Text(stringResource(R.string.unlock_password))
+    }
+    if (state.hasWords) OutlinedButton(onUseWords, Modifier.fillMaxWidth()) {
+        Text(stringResource(R.string.unlock_words))
     }
     MessageText(message)
 }

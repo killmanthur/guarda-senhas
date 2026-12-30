@@ -1,5 +1,7 @@
 package br.app.guardasenhas
 
+import br.app.guardasenhas.crypto.MasterPassword
+import br.app.guardasenhas.crypto.PasswordCopy
 import br.app.guardasenhas.crypto.VaultCrypto
 import br.app.guardasenhas.vault.KeyFile
 import org.junit.Assert.assertArrayEquals
@@ -45,8 +47,37 @@ class VaultCryptoTest {
     }
 
     @Test
+    fun masterPasswordOpensOnlyItsVault() {
+        val copy = MasterPassword.wrap(masterKey, "Olá mundo, senha de teste")
+        assertArrayEquals(masterKey, MasterPassword.unwrap(copy, "Olá mundo, senha de teste"))
+        // O mesmo "á", montado com letra + acento.
+        assertArrayEquals(masterKey, MasterPassword.unwrap(copy, "Ola\u0301 mundo, senha de teste"))
+        assertThrows(GeneralSecurityException::class.java) { MasterPassword.unwrap(copy, "olá mundo, senha de teste") }
+    }
+
+    /** Valor calculado pela implementação de referência do Argon2, em C. Mudar isto tranca cofres existentes. */
+    @Test
+    fun argon2MatchesTheReference() {
+        val key = MasterPassword.derive("Olá mundo, senha de teste", ByteArray(16) { it.toByte() }, 64 * 1024, 3, 4)
+        assertEquals(ARGON2_KEY, key.joinToString("") { "%02x".format(it) })
+    }
+
+    @Test
+    fun keyFileNeedsPasswordOrWords() {
+        val copy = PasswordCopy(byteArrayOf(1), 2, 3, 4, byteArrayOf(5))
+        val read = KeyFile.parse(KeyFile(recovery = null, password = copy, biometric = null).toJson())
+        assertNull(read.recovery)
+        val password = read.password!!
+        assertArrayEquals(copy.salt, password.salt)
+        assertArrayEquals(copy.wrapped, password.wrapped)
+        assertEquals(listOf(2, 3, 4), listOf(password.memoryKb, password.passes, password.lanes))
+        assertThrows(IllegalArgumentException::class.java) { KeyFile(null, null, null) }
+        assertThrows(Exception::class.java) { KeyFile.parse("{\"version\":1}") }
+    }
+
+    @Test
     fun keyFileRoundTrip() {
-        val keys = KeyFile(byteArrayOf(1, 2, 3), KeyFile.Biometric(byteArrayOf(4), byteArrayOf(5, 6)))
+        val keys = KeyFile(byteArrayOf(1, 2, 3), null, KeyFile.Biometric(byteArrayOf(4), byteArrayOf(5, 6)))
         val read = KeyFile.parse(keys.toJson())
         assertArrayEquals(keys.recovery, read.recovery)
         assertArrayEquals(keys.biometric!!.iv, read.biometric!!.iv)
@@ -60,6 +91,7 @@ class VaultCryptoTest {
     }
 
     private companion object {
+        const val ARGON2_KEY = "e99f7b609993570d9ccbe3e93b4a7766442b584531132adf30c4dd6e67ae81ed"
         const val DATABASE_KEY = "x'c6aeca8ed31293aa1464e9f308bee8dccdf7e9b191d0a0db10b7214b19e7383a'"
         const val RECOVERY_KEY = "40a28b5918bb697534248640d0c583beee8e73d36e6638129861aef08b1f7896"
     }

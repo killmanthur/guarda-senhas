@@ -1,9 +1,27 @@
 <resources>
+    <string name="welcome_body">La bóveda está cifrada y se abre con tu huella.</string>
+    <string name="recovery_question">¿Y si la huella deja de funcionar?</string>
+    <string name="use_password">Contraseña maestra</string>
+    <string name="use_password_hint">Una contraseña que tú creas y recuerdas</string>
+    <string name="use_words">Palabras de recuperación</string>
+    <string name="use_words_hint">Una lista que la app sortea y tú anotas en papel</string>
+    <string name="warn_password_only">Si olvidas la contraseña maestra y la huella deja de funcionar, nadie puede recuperar la bóveda. Ni siquiera nosotros.</string>
+    <string name="warn_words_only">Si pierdes el papel y la huella deja de funcionar, nadie puede recuperar la bóveda. Ni siquiera nosotros.</string>
+    <string name="warn_both">Cualquiera de las dos abre la bóveda. Si pierdes ambas y la huella deja de funcionar, nadie puede recuperarla. Ni siquiera nosotros.</string>
+    <string name="warn_none">Elige al menos una. Android desactiva la clave de la huella cuando se agrega una huella nueva al teléfono, y la bóveda se perdería.</string>
+    <string name="new_password_title">Crea la contraseña maestra</string>
+    <string name="new_password_body">Usa al menos %1$d caracteres. Una frase con cuatro o más palabras sin relación entre sí es fuerte y más fácil de recordar. No repitas una contraseña de otro sitio.</string>
+    <string name="master_password">Contraseña maestra</string>
+    <string name="repeat_password">Repite la contraseña maestra</string>
+    <string name="password_too_short">La contraseña maestra necesita al menos %1$d caracteres.</string>
+    <string name="password_mismatch">Las dos contraseñas son diferentes.</string>
+    <string name="password_wrong">Contraseña maestra incorrecta.</string>
+    <string name="next">Continuar</string>
+    <string name="unlock_password">Usar la contraseña maestra</string>
+    <string name="locked_no_fingerprint">La huella ya no abre esta bóveda. Esto ocurre cuando se agrega una huella nueva al teléfono. Ábrela de otra forma para registrar la huella de nuevo.</string>
     <string name="back">Volver</string>
     <string name="cancel">Cancelar</string>
     <string name="welcome_title">Tus contraseñas, solo en este teléfono</string>
-    <string name="welcome_body">La bóveda está cifrada y se abre con tu huella. Si la huella deja de funcionar, una lista de palabras la abre.</string>
-    <string name="words_how_many">¿Cuántas palabras de recuperación?</string>
     <string name="words_12">12 palabras</string>
     <string name="words_24">24 palabras</string>
     <string name="words_12_hint">Suficientes para casi todos y más fáciles de anotar</string>
@@ -18,7 +36,6 @@
     <string name="confirm_wrong">Alguna palabra no coincide. Revisa el papel.</string>
     <string name="confirm_finish">Terminar con la huella</string>
     <string name="locked_title">Bóveda bloqueada</string>
-    <string name="locked_need_words">La huella ya no abre esta bóveda. Esto ocurre cuando se agrega una huella nueva al teléfono. Usa tus palabras de recuperación para registrarla de nuevo.</string>
     <string name="unlock">Abrir con la huella</string>
     <string name="unlock_words">Usar las palabras de recuperación</string>
     <string name="enter_words_title">Palabras de recuperación</string>
