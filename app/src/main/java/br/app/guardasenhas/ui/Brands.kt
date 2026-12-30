@@ -2,7 +2,6 @@ package br.app.guardasenhas.ui
 
 import br.app.guardasenhas.R
 import br.app.guardasenhas.autofill.appPackageOf
-import br.app.guardasenhas.autofill.hostOf
 import br.app.guardasenhas.vault.Entry
 
 private val ICONS = mapOf(
@@ -52,11 +51,4 @@ fun iconOf(entry: Entry): Int = ICONS[brandOf(entry.site, entry.title)]
  * O nome que identifica o dono do endereço: "github" em gist.github.com, mas não em github.golpe.com. O título, que
  * a pessoa escreve, só vale sem endereço.
  */
-fun brandOf(site: String, title: String): String {
-    appPackageOf(site)?.let { return it.split('.').getOrElse(1) { "" } }
-    val parts = (hostOf(site) ?: return title.trim().lowercase()).split('.')
-    val owner = parts.size - 2
-    // Terminações duplas, como .com.br e .co.uk.
-    val isDouble = parts.size > 2 && parts.last().length == 2 && parts[owner] in setOf("com", "co", "net", "org")
-    return parts.getOrElse(if (isDouble) owner - 1 else owner) { "" }
-}
+fun brandOf(site: String, title: String): String = ownerParts(site)?.first() ?: title.trim().lowercase()

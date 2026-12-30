@@ -125,11 +125,25 @@ private fun OptionRow(title: Int, hint: Int, modifier: Modifier, control: @Compo
 
 @Composable
 fun NewPasswordScreen(
+    hasWords: Boolean, message: Message?, onBack: () -> Unit, onDone: (password: String, repeated: String) -> Unit,
+) = PasswordForm(
+    R.string.new_password_title, hasWords, if (hasWords) R.string.next else R.string.confirm_finish, message, onBack, onDone,
+)
+
+@Composable
+fun ChangePasswordScreen(
+    hasWords: Boolean, message: Message?, onBack: () -> Unit, onDone: (password: String, repeated: String) -> Unit,
+) = PasswordForm(R.string.new_master_password, hasWords, R.string.confirm_finish, message, onBack, onDone)
+
+@Composable
+private fun PasswordForm(
+    title: Int,
     hasWords: Boolean,
+    action: Int,
     message: Message?,
     onBack: () -> Unit,
     onDone: (password: String, repeated: String) -> Unit,
-) = Page(stringResource(R.string.new_password_title), onBack) {
+) = Page(stringResource(title), onBack) {
     var password by remember { mutableStateOf("") }
     var repeated by remember { mutableStateOf("") }
     Text(stringResource(R.string.new_password_body, MasterPassword.MIN_LENGTH))
@@ -138,7 +152,7 @@ fun NewPasswordScreen(
     PasswordField(R.string.repeat_password, repeated) { repeated = it }
     MessageText(message)
     AppButton(
-        stringResource(if (hasWords) R.string.next else R.string.confirm_finish),
+        stringResource(action),
         { onDone(password, repeated) },
         enabled = password.isNotEmpty() && repeated.isNotEmpty(),
     )

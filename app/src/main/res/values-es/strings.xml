@@ -1,4 +1,13 @@
 <resources>
+    <string name="change_password">Cambiar contraseña maestra</string>
+    <string name="change_password_body">Abre la bóveda cuando la huella no funciona o en un teléfono nuevo. Tras el cambio, la anterior deja de servir, también en los teléfonos sincronizados.</string>
+    <string name="new_master_password">Nueva contraseña maestra</string>
+    <string name="password_changed">Contraseña maestra guardada.</string>
+    <string name="autofill_create">Crear una contraseña segura</string>
+    <string name="generate">Generar contraseña segura</string>
+    <string name="generate_again">Generar otra</string>
+    <string name="save_and_fill">Guardar y completar</string>
+    <string name="accounts">%1$d cuentas</string>
     <string name="sync_title">Sincronizar con Google Drive</string>
     <string name="sync_body">Guarda una copia cifrada en una carpeta oculta de tu Drive, para usarla en otros teléfonos o recuperar la bóveda. Solo esta app ve la carpeta, y Google no puede leer las contraseñas.</string>
     <string name="sync_password_strength">Quien entre en tu cuenta de Google podría llevarse la copia e intentar adivinar la contraseña maestra. Si usas una, elige una frase larga.</string>
@@ -12,7 +21,7 @@
     <string name="sync_conflict_suffix">" (otra versión)"</string>
     <string name="sync_offline">Sin conexión con Google. Revisa internet e inténtalo de nuevo.</string>
     <string name="sync_failed">La sincronización no funcionó. Tus contraseñas siguen en este teléfono.</string>
-    <string name="sync_google_failed">Google no permitió el acceso (código %1$d). Comprueba que Google Play Services esté actualizado.</string>
+    <string name="sync_google_failed">Google no permitió el acceso (código %1$s). Comprueba que Google Play Services esté actualizado y que esta app esté registrada en Google Cloud.</string>
     <string name="sync_drive_failed">Google Drive respondió con un error (código %1$d). Inténtalo más tarde.</string>
     <string name="sync_needs_access">Google necesita tu autorización de nuevo. Toca “Sincronizar ahora”.</string>
     <string name="sync_other_vault">Este Drive ya tiene otra bóveda, y no se pueden unir. Usa otra cuenta de Google o borra la que está en el Drive.</string>

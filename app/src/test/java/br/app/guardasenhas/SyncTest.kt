@@ -87,9 +87,12 @@ class SyncTest {
         assertNull("a digital é só deste aparelho", read.keys.biometric)
         assertEquals(original, crypto.open(read))
 
-        val tampered = SyncFile(read.vaultId, read.keys, read.data.copyOf().also { it[20] = (it[20] + 1).toByte() })
+        val tampered = SyncFile(read.vaultId, read.keysJson, read.data.copyOf().also { it[20] = (it[20] + 1).toByte() })
         assertThrows(GeneralSecurityException::class.java) { crypto.open(tampered) }
         assertThrows(GeneralSecurityException::class.java) { SyncCrypto(ByteArray(32)).open(read) }
+        // Trocar as cópias da chave por outras também é notado.
+        val swapped = SyncFile(read.vaultId, keys.withPassword(PasswordCopy(byteArrayOf(9), 2, 3, 4, byteArrayOf(5), 99)).toJson(), read.data)
+        assertThrows(GeneralSecurityException::class.java) { crypto.open(swapped) }
     }
 
     /** Calculados à parte, em Python. Mudar isto impede ler os arquivos que já estão no Drive. */

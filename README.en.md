@@ -27,6 +27,7 @@
 - Locks itself after 2 minutes without use, or as soon as the phone's screen turns off.
 - Copy a password, with the clipboard cleared in about 30 seconds.
 - Fill and save logins from other apps and sites (Autofill), always with your fingerprint, master password or words.
+- Create a strong password when you sign up on a site or app: it is saved and filled in right away.
 - Import Chrome's password CSV, and export in the same format. Exporting asks for your fingerprint.
 
 ## Next steps
@@ -41,7 +42,7 @@
 - A random 256-bit **master key** is never stored in the clear. The device keeps encrypted (AES-GCM) copies: one that only the
   fingerprint opens, through Android Keystore, and others that only the master password (Argon2id) or the words (HKDF-SHA256) open.
 - Argon2id (64 MiB, 3 passes) makes guessing the master password slow and expensive, but its strength still depends on you:
-  prefer a long phrase. The minimum is 12 characters.
+  prefer a long phrase. The minimum is 11 characters.
 - Passwords live in a Room database encrypted by [SQLCipher](https://www.zetetic.net/sqlcipher/), with a key derived from the master key.
 - The words follow [BIP-39](https://github.com/bitcoin/bips/blob/master/bip-0039.mediawiki) and are not saved anywhere.
 - If someone adds a new fingerprint to the phone, Android destroys the fingerprint key. Only the master password or the
@@ -72,6 +73,8 @@ The **CSV has no protection at all**: anyone who opens the file sees every passw
   that only the master password or the words open. Google sees file sizes and when they change, not the content.
 - **Whoever gets into your Google account can copy these files and try to guess the master password** for as long as they like.
   Argon2id slows them down, but the real protection is a long phrase. The recovery words cannot be guessed.
+- Changing the master password updates every file of the vault on Drive, but someone who copied one before can still try the
+  old password on that copy: the vault key stays the same.
 - Each phone only writes its own file and reads the others'. The newest version of each password wins; if the same password changed
   on two phones, both are kept, one with "(other version)" in its name.
 - It syncs when you open the vault and after every change. A password saved through Autofill goes the next time you open the app.

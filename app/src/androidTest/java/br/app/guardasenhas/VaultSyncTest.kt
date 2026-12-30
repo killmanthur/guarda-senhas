@@ -2,10 +2,12 @@ package br.app.guardasenhas
 
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import br.app.guardasenhas.crypto.PasswordCopy
 import br.app.guardasenhas.crypto.VaultCrypto
 import br.app.guardasenhas.sync.DriveFile
 import br.app.guardasenhas.sync.Folder
 import br.app.guardasenhas.sync.SyncCrypto
+import br.app.guardasenhas.sync.SyncFile
 import br.app.guardasenhas.sync.SyncResult
 import br.app.guardasenhas.sync.VaultSync
 import br.app.guardasenhas.vault.Entry
@@ -62,8 +64,11 @@ class VaultSyncTest {
         names.forEach(context::deleteDatabase)
     }
 
-    private suspend fun EntryDao.sync(crypto: SyncCrypto = this@VaultSyncTest.crypto) =
-        VaultSync(folder).run(this, crypto, keys, " (outra)")
+    /** A senha mestra recebida de outro aparelho na última [sync]. */
+    private var received: PasswordCopy? = null
+
+    private suspend fun EntryDao.sync(crypto: SyncCrypto = this@VaultSyncTest.crypto, keys: KeyFile = this@VaultSyncTest.keys) =
+        VaultSync(folder).run(this, crypto, keys, " (outra)", { received = it })
 
     private fun entry(password: String, time: Long) = Entry(
         id = "x", title = "Exemplo", site = "example.com", username = "maria", password = password, notes = "",
@@ -131,6 +136,29 @@ class VaultSyncTest {
         assertEquals(SyncResult.OTHER_VAULT, tablet.sync(SyncCrypto(ByteArray(32) { 9 })))
         assertEquals(before, files)
         assertFalse(tablet.syncState()!!.enabled)
+    }
+
+    @Test
+    fun oldMasterPasswordLeavesEveryFile() = runBlocking {
+        fun password(id: Byte, changedAt: Long) = keys.withPassword(PasswordCopy(byteArrayOf(id), 2, 3, 4, byteArrayOf(id), changedAt))
+        val old = password(1, 0)
+        val new = password(2, 50)
+        phone.save(entry("um", 1))
+        phone.sync(keys = old)
+        tablet.sync(keys = old)
+        assertNull(received)
+
+        phone.sync(keys = new)
+        assertNull(received)
+        assertEquals(2, files.size)
+        for (json in files.values) {
+            val file = SyncFile.parse(json)
+            assertEquals(50L, file.keys.password!!.changedAt)
+            assertEquals("um", crypto.open(file).entries.getValue("x").password)
+        }
+        tablet.sync(keys = old)
+        assertEquals(50L, received!!.changedAt)
+        assertTrue(files.values.all { SyncFile.parse(it).keys.password!!.changedAt == 50L })
     }
 
     @Test

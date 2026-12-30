@@ -30,6 +30,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -63,13 +64,16 @@ fun App(model: AppViewModel, onLeave: () -> Unit = {}) {
 
     val canGoBack = when (screen) {
         is Screen.NewPassword, is Screen.ShowWords, is Screen.ConfirmWords, is Screen.EnterPassword, is Screen.EnterWords,
-        is Screen.Restore, is Screen.DeleteFromDrive,
+        is Screen.Restore, is Screen.DeleteFromDrive, Screen.ChangePassword,
         is Screen.Details, is Screen.Edit, Screen.Settings, is Screen.ImportPreview, is Screen.FileLeft -> true
         else -> false
     }
     // No preenchimento, a edição é a primeira tela depois da digital: voltar dela é desistir.
     val back = if (model.request != null && screen is Screen.Edit) onLeave else model::back
     BackHandler(enabled = canGoBack, onBack = back)
+
+    // Fora do key abaixo, para sobreviver à ida aos detalhes. Trancar o cofre esquece a busca.
+    val list = remember(screen is Screen.Locked) { EntryListState() }
 
     // key: cada tela começa com os campos limpos, mesmo que seja do mesmo tipo que a anterior.
     key(screen) {
@@ -99,16 +103,27 @@ fun App(model: AppViewModel, onLeave: () -> Unit = {}) {
                 model.unlockWithWords(activity, it, current.remote)
             }
             Screen.Entries -> EntriesScreen(
-                entries, message, sync.state?.deletedElsewhere == true, { model.lock() }, { model.openEditor(null) }, { model.openDetails(it.id) }, model::openSettings,
+                entries, message, sync.state?.deletedElsewhere == true, list,
+                { model.lock() }, { model.openEditor(null) }, { model.openDetails(it.id) }, model::openSettings,
             )
             is Screen.Details -> entries?.find { it.id == current.id }?.let { entry ->
                 DetailsScreen(entry, message, model::back, { model.openEditor(entry) }, { model.delete(entry) })
             }
-            is Screen.Edit -> EditScreen(current.entry, current.isNew, message, back, model::keepDraft, model::save)
-            is Screen.Pick -> PickScreen(current, entries.orEmpty(), message, onLeave, model::pick)
+            is Screen.Edit -> EditScreen(
+                current.entry, current.isNew, model.created, message, back, model::keepDraft, model::save,
+            )
+            is Screen.Pick -> PickScreen(
+                current, entries.orEmpty(), message, onLeave, model::createForRequest, model::pick,
+            )
             Screen.Settings -> SettingsScreen(
                 message, model::back, model::readImport, { then -> model.approveExport(activity, then) }, model::export,
-            ) { SyncSection(sync, model::turnOnSync, model::turnOffSync, model::openDeleteFromDrive) }
+            ) {
+                ChangePasswordSection(model.hasPassword, model::openChangePassword)
+                SyncSection(sync, model::turnOnSync, model::turnOffSync, model::openDeleteFromDrive)
+            }
+            Screen.ChangePassword -> ChangePasswordScreen(model.hasWords, message, model::back) { password, again ->
+                model.changePassword(activity, password, again)
+            }
             is Screen.DeleteFromDrive -> DeleteFromDriveScreen(current, message, model::back) { model.deleteFromDrive(activity) }
             is Screen.ImportPreview -> ImportPreviewScreen(current.plan, message, model::back) { model.confirmImport(current) }
             is Screen.FileLeft -> FileLeftScreen(current, message, model::back) { model.deleteFile(current) }
