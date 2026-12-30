@@ -4,7 +4,13 @@
     android:viewportWidth="24"
     android:viewportHeight="24">
     <path
-        android:pathData="M10,8 H18 a2,2 0 0 1 2,2 V18 a2,2 0 0 1 -2,2 H10 a2,2 0 0 1 -2,-2 V10 a2,2 0 0 1 2,-2 Z M5,16 a1,1 0 0 1 -1,-1 V6 a2,2 0 0 1 2,-2 H15 a1,1 0 0 1 1,1"
+        android:pathData="M7 9.667a2.667 2.667 0 0 1 2.667 -2.667h8.666a2.667 2.667 0 0 1 2.667 2.667v8.666a2.667 2.667 0 0 1 -2.667 2.667h-8.666a2.667 2.667 0 0 1 -2.667 -2.667l0 -8.666"
+        android:strokeColor="#000"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:strokeWidth="2" />
+    <path
+        android:pathData="M4.012 16.737a2.005 2.005 0 0 1 -1.012 -1.737v-10c0 -1.1 .9 -2 2 -2h10c.75 0 1.158 .385 1.5 1"
         android:strokeColor="#000"
         android:strokeLineCap="round"
         android:strokeLineJoin="round"

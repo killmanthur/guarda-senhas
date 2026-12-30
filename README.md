@@ -101,3 +101,4 @@ O código é [MIT](LICENSE). Os componentes de terceiros mantêm as deles:
 | [Tink](https://github.com/tink-crypto/tink-java), do Google | Apache 2.0 |
 | [Bouncy Castle](https://www.bouncycastle.org) | MIT |
 | [Listas de palavras do BIP-39](https://github.com/bitcoin/bips/tree/master/bip-0039) (`assets/bip39`) | MIT |
+| [Ícones Tabler](https://github.com/tabler/tabler-icons) | MIT |
