@@ -17,7 +17,7 @@
 
 ## What works today
 
-- Encrypted on-device vault. The internet is only used if you turn on sync.
+- Encrypted on-device vault. The internet is only used to see whether a password leaked and, if you turn it on, to sync.
 - Sync between phones and restore the vault through a hidden folder of your Google Drive, encrypted before it leaves the phone.
 - Fingerprint unlock. The key lives in the phone's secure hardware, and every use needs a fingerprint.
 - For when the fingerprint stops working, you choose: a master password, 12 or 24 recovery words (in Portuguese, English or
@@ -28,11 +28,13 @@
 - Copy a password, with the clipboard cleared in about 30 seconds.
 - Fill and save logins from other apps and sites (Autofill), always with your fingerprint, master password or words.
 - Create a strong password when you sign up on a site or app: it is saved and filled in right away.
+- Warnings about leaked, repeated or weak passwords, with how many times each one was found in leaks. You can ignore
+  the ones that do not matter, such as test apps, several at once.
+- Open a password's site straight in the browser.
 - Import Chrome's password CSV, and export in the same format. Exporting asks for your fingerprint.
 
 ## Next steps
 
-- [ ] Leaked, weak and reused password alerts, with Have I Been Pwned
 - [ ] Chrome extension paired by QR code and approved on the phone
 
 2FA codes are left out on purpose: stored next to the passwords, they would no longer be a second factor.
@@ -82,6 +84,18 @@ The **CSV has no protection at all**: anyone who opens the file sees every passw
 - Deleting from Drive asks for your fingerprint and for typing "delete". Other phones notice, stop syncing and keep their passwords.
 - It has worked on a phone with a real Google account; two phones at the same time were only tested with a fake Drive.
 
+## How we know a password leaked
+
+- The app uses [Have I Been Pwned](https://haveibeenpwned.com/Passwords), which collects passwords exposed when sites were hacked.
+  It computes the password's SHA-1 and sends **only the first 5 of its 40 characters**. The service returns every code that starts
+  the same way, and the comparison happens on the phone. The password, the site and the username never leave it. The service sees
+  your IP address, like any site.
+- The number counts everyone who used that password: it does not mean your account was hacked.
+- With the vault open, it checks new passwords and the ones not checked for a week. On autofill, it checks the site's password,
+  waiting 2 seconds at most, and the remaining ones in the background. In that case the vault only closes when the check ends.
+- Repeated and weak passwords are found on the device, offline. Strength is measured by
+  [zxcvbn](https://github.com/nulab/zxcvbn4j), which mostly knows common English words, so a weak one in another language may pass.
+
 ## Build
 
 You need JDK 17 or newer and the Android SDK.
@@ -101,4 +115,4 @@ Found a problem? Open an issue. For a security flaw, use the repository's **Secu
 
 ## License
 
-[MIT](LICENSE). Third-party components keep their own: Google Play Services (Android SDK terms, only to authorize Drive), SQLCipher (3-clause BSD), Tink (Apache 2.0), Bouncy Castle (MIT), BIP-39 word lists (MIT), [Tabler icons](https://github.com/tabler/tabler-icons) (MIT).
+[MIT](LICENSE). Third-party components keep their own: Google Play Services (Android SDK terms, only to authorize Drive), SQLCipher (3-clause BSD), Tink (Apache 2.0), Bouncy Castle (MIT), BIP-39 word lists (MIT), [zxcvbn4j](https://github.com/nulab/zxcvbn4j) (MIT), [Tabler icons](https://github.com/tabler/tabler-icons) (MIT).

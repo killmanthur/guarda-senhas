@@ -12,6 +12,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
+import br.app.guardasenhas.autofill.webAddress
 import org.junit.Test
 
 class AutofillTest {
@@ -130,5 +131,13 @@ class AutofillTest {
         assertTrue(app(null, false).matches(site, links))
         assertFalse(app(null, false, certificate = "outro").matches(site, links))
         assertFalse(app("golpe.net", trusted = false).matches(site, links))
+    }
+
+    @Test
+    fun opensOnlyWebAddresses() {
+        assertEquals("https://exemplo.com/entrar", webAddress(" exemplo.com/entrar "))
+        assertEquals("http://exemplo.com", webAddress("http://exemplo.com"))
+        listOf("", "meu banco", "android://cert@com.exemplo/", "javascript://exemplo.com/", "intent://exemplo.com", "file:///sdcard/a.html")
+            .forEach { assertNull(it, webAddress(it)) }
     }
 }

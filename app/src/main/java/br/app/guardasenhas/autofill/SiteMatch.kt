@@ -39,6 +39,13 @@ fun appPackageOf(site: String): String? = APP_ADDRESS.matchEntire(site)?.groupVa
 
 fun withScheme(site: String): String = if (site.isEmpty() || "://" in site) site else "https://$site"
 
+/** O endereço para abrir no navegador. Nulo se for de um app ou não parecer um site. */
+fun webAddress(site: String): String? {
+    val address = withScheme(site.trim())
+    val isWeb = address.startsWith("https://", ignoreCase = true) || address.startsWith("http://", ignoreCase = true)
+    return address.takeIf { isWeb && hostOf(it)?.contains('.') == true }
+}
+
 fun hostOf(site: String): String? = try {
     // Sem URI.getHost: ele devolve nulo para endereços com acento ou sublinhado.
     val authority = URI(withScheme(site.trim()).substringBefore('?').substringBefore('#').replace(" ", "%20")).rawAuthority

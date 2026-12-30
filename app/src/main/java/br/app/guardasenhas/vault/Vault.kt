@@ -147,6 +147,9 @@ class Vault(private val context: Context) {
         private var crypto: SyncCrypto? = null
         private var users = 0
 
+        /** O banco que já está aberto, para um trabalho em segundo plano. Também fecha com [close]. */
+        fun share(): VaultDatabase? = synchronized(this) { shared?.also { users++ } }
+
         fun close() = synchronized(this) {
             if (--users == 0) {
                 shared?.close()

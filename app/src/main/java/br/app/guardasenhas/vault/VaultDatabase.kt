@@ -63,6 +63,27 @@ data class SyncState(
     val deletedElsewhere: Boolean = false,
 )
 
+/**
+ * Quantas vezes uma senha apareceu em vazamentos. Guardada pelo código da senha, e não pelo id: senhas iguais dividem a
+ * resposta, e trocar a senha já a deixa sem valer.
+ */
+@Entity(tableName = "leaks")
+data class Leak(@PrimaryKey val hash: String, val count: Int, val checkedAt: Long) {
+    override fun toString() = "Leak"
+}
+
+/**
+ * A pessoa não quer avisos sobre esta senha, como a de um app em teste. Vale só para a senha de agora: se ela mudar, os
+ * avisos voltam.
+ */
+@Entity(
+    tableName = "ignored_alerts",
+    foreignKeys = [ForeignKey(Entry::class, ["id"], ["entryId"], onDelete = ForeignKey.CASCADE)],
+)
+data class IgnoredAlert(@PrimaryKey val entryId: String, val hash: String) {
+    override fun toString() = "IgnoredAlert($entryId)"
+}
+
 @Dao
 interface EntryDao {
     @Query("SELECT * FROM entries ORDER BY title COLLATE NOCASE, username COLLATE NOCASE")
@@ -89,6 +110,27 @@ interface EntryDao {
         // Nunca antes da última edição, mesmo com o relógio atrasado: senão ela voltaria.
         saveDeletions(listOf(Deletion(entry.id, maxOf(now, entry.updatedAt))))
     }
+
+    // --- Senhas vazadas ---
+
+    @Query("SELECT * FROM leaks")
+    fun leaks(): Flow<List<Leak>>
+
+    @Upsert
+    suspend fun saveLeak(leak: Leak)
+
+    /** Quando nada mais espera checagem, as que têm mais de uma semana são de senhas que não existem mais. */
+    @Query("DELETE FROM leaks WHERE checkedAt < :before")
+    suspend fun forgetOldLeaks(before: Long = System.currentTimeMillis() - 8 * 24 * 60 * 60 * 1000L)
+
+    @Query("SELECT * FROM ignored_alerts")
+    fun ignoredAlerts(): Flow<List<IgnoredAlert>>
+
+    @Upsert
+    suspend fun ignoreAlerts(alerts: List<IgnoredAlert>)
+
+    @Query("DELETE FROM ignored_alerts WHERE entryId IN (:entryIds)")
+    suspend fun restoreAlerts(entryIds: Collection<String>)
 
     // --- Sincronização ---
 
@@ -146,9 +188,12 @@ interface EntryDao {
 }
 
 @Database(
-    entities = [Entry::class, AppLink::class, Deletion::class, SyncBase::class, SyncState::class],
-    version = 3,
-    autoMigrations = [AutoMigration(from = 1, to = 2), AutoMigration(from = 2, to = 3)],
+    entities = [Entry::class, AppLink::class, Deletion::class, SyncBase::class, SyncState::class, Leak::class, IgnoredAlert::class],
+    version = 5,
+    autoMigrations = [
+        AutoMigration(from = 1, to = 2), AutoMigration(from = 2, to = 3), AutoMigration(from = 3, to = 4),
+        AutoMigration(from = 4, to = 5),
+    ],
 )
 abstract class VaultDatabase : RoomDatabase() {
     abstract fun entries(): EntryDao

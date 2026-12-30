@@ -154,4 +154,55 @@
     <string name="delete">Apagar</string>
     <string name="delete_title">Apagar “%1$s”?</string>
     <string name="delete_body">Não dá para desfazer.</string>
+    <string name="health_title">Segurança das senhas</string>
+    <string name="health_body">Veja quais senhas vazaram, estão repetidas ou são fáceis de adivinhar.</string>
+    <string name="health_open">Conferir senhas</string>
+    <string name="health_clean">Nenhuma senha vazada, repetida ou fraca.</string>
+    <string name="check_running">Conferindo vazamentos…</string>
+    <string name="check_never">Ainda há senhas sem conferir se vazaram.</string>
+    <string name="check_last">Vazamentos conferidos em %1$s</string>
+    <string name="check_now">Conferir agora</string>
+    <string name="check_failed">Não deu para terminar a checagem. Veja se há internet e tente de novo.</string>
+    <string name="leaked_title">Vazadas (%1$d)</string>
+    <string name="leaked_body">Troque estas primeiro. Quem ataca contas testa as senhas vazadas antes de qualquer outra.</string>
+    <string name="leaked_advice">Troque no site e depois aqui.</string>
+    <string name="reused_title">Repetidas (%1$d)</string>
+    <string name="reused_body">Se um destes sites vazar, a senha abre os outros também.</string>
+    <string name="same_password">Mesma senha de: %1$s</string>
+    <string name="weak_title">Fracas (%1$d)</string>
+    <string name="weak_body">Curtas ou comuns, fáceis de adivinhar. Isso é medido no celular, sem internet.</string>
+    <string name="weak_note">Senha fraca: fácil de adivinhar.</string>
+    <string name="how_title">Como sabemos</string>
+    <string name="how_body">O Have I Been Pwned reúne senhas expostas quando sites foram invadidos. O app transforma a sua senha em um código de 40 caracteres e envia só os 5 primeiros. O serviço devolve todos os códigos vazados que começam igual, e a comparação é feita aqui no celular.\n\nA senha, o site e o usuário nunca saem do aparelho. O número conta todo mundo que usou essa senha: não quer dizer que a sua conta foi invadida, mas a senha está nas listas que os atacantes testam.</string>
+    <plurals name="leaked_count">
+        <item quantity="one">%d senha vazada</item>
+        <item quantity="many">%d de senhas vazadas</item>
+        <item quantity="other">%d senhas vazadas</item>
+    </plurals>
+    <plurals name="risky_count">
+        <item quantity="one">%d senha fraca ou repetida</item>
+        <item quantity="many">%d de senhas fracas ou repetidas</item>
+        <item quantity="other">%d senhas fracas ou repetidas</item>
+    </plurals>
+    <plurals name="leaked_times">
+        <item quantity="one">Apareceu %,d vez em vazamentos</item>
+        <item quantity="many">Apareceu %,d de vezes em vazamentos</item>
+        <item quantity="other">Apareceu %,d vezes em vazamentos</item>
+    </plurals>
+    <plurals name="leaked_filled">
+        <item quantity="one">Esta senha apareceu %,d vez em vazamentos. Troque assim que puder.</item>
+        <item quantity="many">Esta senha apareceu %,d de vezes em vazamentos. Troque assim que puder.</item>
+        <item quantity="other">Esta senha apareceu %,d vezes em vazamentos. Troque assim que puder.</item>
+    </plurals>
+    <string name="open_site">Abrir no navegador</string>
+    <string name="no_browser">Nenhum navegador encontrado.</string>
+    <string name="same_password_more">Mesma senha de: %1$s e mais %2$d</string>
+    <string name="select">Selecionar</string>
+    <string name="select_all">Todas</string>
+    <string name="selected_count">Selecionadas: %1$d</string>
+    <string name="ignore_alerts">Ignorar avisos</string>
+    <string name="restore_alerts">Voltar a avisar</string>
+    <string name="ignored_title">Ignoradas (%1$d)</string>
+    <string name="ignored_body">Sem avisos até a senha mudar. Vale só para este celular.</string>
+    <string name="ignored_note">Você está ignorando os avisos desta senha.</string>
 </resources>

@@ -154,4 +154,55 @@
     <string name="delete">Eliminar</string>
     <string name="delete_title">¿Eliminar “%1$s”?</string>
     <string name="delete_body">No se puede deshacer.</string>
+    <string name="health_title">Seguridad de las contraseñas</string>
+    <string name="health_body">Mira qué contraseñas se filtraron, se repiten o son fáciles de adivinar.</string>
+    <string name="health_open">Revisar contraseñas</string>
+    <string name="health_clean">Ninguna contraseña filtrada, repetida ni débil.</string>
+    <string name="check_running">Buscando filtraciones…</string>
+    <string name="check_never">Aún hay contraseñas sin revisar si se filtraron.</string>
+    <string name="check_last">Filtraciones revisadas el %1$s</string>
+    <string name="check_now">Revisar ahora</string>
+    <string name="check_failed">No se pudo terminar la revisión. Mira si hay internet e inténtalo de nuevo.</string>
+    <string name="leaked_title">Filtradas (%1$d)</string>
+    <string name="leaked_body">Cambia estas primero. Quien ataca cuentas prueba las contraseñas filtradas antes que nada.</string>
+    <string name="leaked_advice">Cámbiala en el sitio y después aquí.</string>
+    <string name="reused_title">Repetidas (%1$d)</string>
+    <string name="reused_body">Si uno de estos sitios se filtra, la contraseña abre también los otros.</string>
+    <string name="same_password">Misma contraseña que: %1$s</string>
+    <string name="weak_title">Débiles (%1$d)</string>
+    <string name="weak_body">Cortas o comunes, fáciles de adivinar. Se mide en el teléfono, sin internet.</string>
+    <string name="weak_note">Contraseña débil: fácil de adivinar.</string>
+    <string name="how_title">Cómo lo sabemos</string>
+    <string name="how_body">Have I Been Pwned reúne contraseñas expuestas cuando se hackearon sitios. La app convierte tu contraseña en un código de 40 caracteres y envía solo los 5 primeros. El servicio devuelve todos los códigos filtrados que empiezan igual, y la comparación se hace aquí en el teléfono.\n\nLa contraseña, el sitio y el usuario nunca salen del teléfono. El número cuenta a todos los que usaron esa contraseña: no significa que hayan entrado en tu cuenta, pero la contraseña está en las listas que prueban los atacantes.</string>
+    <plurals name="leaked_count">
+        <item quantity="one">%d contraseña filtrada</item>
+        <item quantity="many">%d de contraseñas filtradas</item>
+        <item quantity="other">%d contraseñas filtradas</item>
+    </plurals>
+    <plurals name="risky_count">
+        <item quantity="one">%d contraseña débil o repetida</item>
+        <item quantity="many">%d de contraseñas débiles o repetidas</item>
+        <item quantity="other">%d contraseñas débiles o repetidas</item>
+    </plurals>
+    <plurals name="leaked_times">
+        <item quantity="one">Apareció %,d vez en filtraciones</item>
+        <item quantity="many">Apareció %,d de veces en filtraciones</item>
+        <item quantity="other">Apareció %,d veces en filtraciones</item>
+    </plurals>
+    <plurals name="leaked_filled">
+        <item quantity="one">Esta contraseña apareció %,d vez en filtraciones. Cámbiala pronto.</item>
+        <item quantity="many">Esta contraseña apareció %,d de veces en filtraciones. Cámbiala pronto.</item>
+        <item quantity="other">Esta contraseña apareció %,d veces en filtraciones. Cámbiala pronto.</item>
+    </plurals>
+    <string name="open_site">Abrir en el navegador</string>
+    <string name="no_browser">No se encontró ningún navegador.</string>
+    <string name="same_password_more">Misma contraseña que: %1$s y %2$d más</string>
+    <string name="select">Seleccionar</string>
+    <string name="select_all">Todas</string>
+    <string name="selected_count">Seleccionadas: %1$d</string>
+    <string name="ignore_alerts">Ignorar avisos</string>
+    <string name="restore_alerts">Volver a avisar</string>
+    <string name="ignored_title">Ignoradas (%1$d)</string>
+    <string name="ignored_body">Sin avisos hasta que cambie la contraseña. Vale solo para este teléfono.</string>
+    <string name="ignored_note">Estás ignorando los avisos de esta contraseña.</string>
 </resources>

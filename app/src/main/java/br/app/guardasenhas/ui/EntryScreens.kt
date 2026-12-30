@@ -1,8 +1,11 @@
 package br.app.guardasenhas.ui
 
+import android.content.ActivityNotFoundException
+import android.content.Intent
 import android.os.Build
 import android.widget.Toast
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -21,6 +24,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.FloatingActionButtonDefaults
@@ -47,18 +51,23 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.core.net.toUri
 import br.app.guardasenhas.Clipboard
 import br.app.guardasenhas.Message
 import br.app.guardasenhas.R
 import br.app.guardasenhas.Screen
 import br.app.guardasenhas.autofill.appPackageOf
+import br.app.guardasenhas.autofill.webAddress
 import br.app.guardasenhas.crypto.PasswordGenerator
+import br.app.guardasenhas.leaks.Health
 import br.app.guardasenhas.vault.Entry
 import java.util.UUID
 
@@ -68,10 +77,12 @@ fun EntriesScreen(
     entries: List<Entry>?,
     message: Message?,
     syncStopped: Boolean,
+    health: Health,
     list: EntryListState,
     onLock: () -> Unit,
     onAdd: () -> Unit,
     onOpen: (Entry) -> Unit,
+    onHealth: () -> Unit,
     onSettings: () -> Unit,
 ) {
     val copied = stringResource(R.string.password_copied, Clipboard.CLEAR_SECONDS)
@@ -100,7 +111,9 @@ fun EntriesScreen(
             when {
                 entries == null -> Unit
                 entries.isEmpty() -> Notice(R.string.empty)
-                else -> EntryList(entries, onOpen, list, onCopy = {
+                else -> EntryList(entries, onOpen, list, notice = {
+                    Column(Modifier.padding(horizontal = 16.dp)) { HealthBanner(health, onHealth) }
+                }, onCopy = {
                     Clipboard.copyPassword(context, it.password)
                     // Do Android 13 em diante, o próprio sistema mostra que copiou.
                     if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
@@ -121,42 +134,49 @@ class EntryListState {
     val scroll = LazyListState()
 }
 
-/** Busca e lista. [header] rola junto, acima das senhas; a busca para no topo, sempre à mão. */
+/** Só pelo site: o mesmo e-mail costuma estar em quase todas as senhas. */
+fun Entry.matches(query: String) = listOf(title, displaySite(site)).any { it.contains(query, ignoreCase = true) }
+
+/** Rola com a lista, mas para no topo. */
+fun LazyListScope.searchBar(state: EntryListState) {
+    stickyHeader(SEARCH) {
+        // Com fundo, para as senhas passarem por baixo.
+        Surface(color = MaterialTheme.colorScheme.background) {
+            OutlinedTextField(
+                value = state.query,
+                onValueChange = { typed ->
+                    state.query = typed
+                    // Os resultados começam logo abaixo da busca, mesmo se a lista já estava rolada.
+                    state.scroll.layoutInfo.visibleItemsInfo.find { it.key == SEARCH }
+                        ?.let { state.scroll.requestScrollToItem(it.index) }
+                },
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+                placeholder = { Text(stringResource(R.string.search)) },
+                leadingIcon = { Icon(painterResource(R.drawable.ic_search), null) },
+                singleLine = true,
+            )
+        }
+    }
+}
+
+/** [header], busca e lista. Tudo rola, mas a busca para no topo, sempre à mão. [notice] some durante a busca. */
 @Composable
 private fun EntryList(
     entries: List<Entry>,
     onOpen: (Entry) -> Unit,
     state: EntryListState = remember { EntryListState() },
     onCopy: ((Entry) -> Unit)? = null,
+    notice: @Composable () -> Unit = {},
     header: LazyListScope.() -> Unit = {},
 ) {
     val query = state.query.trim()
-    // Só pelo site: o mesmo e-mail costuma estar em quase todas as senhas.
-    val found = entries.filter { entry ->
-        listOf(entry.title, displaySite(entry.site)).any { it.contains(query, ignoreCase = true) }
-    }
+    val found = entries.filter { it.matches(query) }
     val groups = remember(entries) { groupBySite(entries) }
     // Espaço no fim para o botão + não cobrir a última senha.
     LazyColumn(state = state.scroll, contentPadding = PaddingValues(bottom = 88.dp)) {
         header()
-        stickyHeader(SEARCH) {
-            // Com fundo, para as senhas passarem por baixo.
-            Surface(color = MaterialTheme.colorScheme.background) {
-                OutlinedTextField(
-                    value = state.query,
-                    onValueChange = { typed ->
-                        state.query = typed
-                        // Os resultados começam logo abaixo da busca, mesmo se a lista já estava rolada.
-                        state.scroll.layoutInfo.visibleItemsInfo.find { it.key == SEARCH }
-                            ?.let { state.scroll.requestScrollToItem(it.index) }
-                    },
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
-                    placeholder = { Text(stringResource(R.string.search)) },
-                    leadingIcon = { Icon(painterResource(R.drawable.ic_search), null) },
-                    singleLine = true,
-                )
-            }
-        }
+        searchBar(state)
+        if (query.isEmpty()) item { notice() }
         if (found.isEmpty()) item { Notice(R.string.no_results) }
         // Quem busca quer ver as contas, sem precisar abrir o site antes.
         if (query.isNotEmpty()) {
@@ -180,8 +200,17 @@ private fun EntryList(
 }
 
 @Composable
-private fun EntryRow(entry: Entry, onOpen: (Entry) -> Unit, onCopy: ((Entry) -> Unit)?, isLast: Boolean) =
-    Column(Modifier.clickable { onOpen(entry) }.padding(horizontal = 16.dp)) {
+fun EntryRow(
+    entry: Entry, onOpen: (Entry) -> Unit, onCopy: ((Entry) -> Unit)?, isLast: Boolean, note: String? = null,
+    onLongClick: (() -> Unit)? = null,
+    /** Nulo fora do modo de seleção. */
+    selected: Boolean? = null,
+) =
+    Column(
+        Modifier.combinedClickable(onLongClick = onLongClick) { onOpen(entry) }
+            .then(if (selected != null) Modifier.semantics { this.selected = selected } else Modifier)
+            .padding(horizontal = 16.dp),
+    ) {
         Row(
             Modifier.padding(vertical = 12.dp),
             horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -197,8 +226,10 @@ private fun EntryRow(entry: Entry, onOpen: (Entry) -> Unit, onCopy: ((Entry) -> 
                     overflow = TextOverflow.Ellipsis,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
+                if (note != null) Muted(note)
             }
             if (onCopy != null) ActionIcon(R.drawable.ic_copy, R.string.copy_password) { onCopy(entry) }
+            if (selected != null) Checkbox(selected, onCheckedChange = null, Modifier.padding(12.dp))
         }
         if (!isLast) HorizontalDivider()
     }
@@ -295,12 +326,15 @@ fun PickScreen(
     }
 
 @Composable
-private fun Notice(text: Int) = Box(Modifier.fillMaxWidth().padding(32.dp), Alignment.Center) {
+fun Notice(text: Int) = Box(Modifier.fillMaxWidth().padding(32.dp), Alignment.Center) {
     Text(stringResource(text), color = MaterialTheme.colorScheme.onSurfaceVariant)
 }
 
 @Composable
-fun DetailsScreen(entry: Entry, message: Message?, onBack: () -> Unit, onEdit: () -> Unit, onDelete: () -> Unit) {
+fun DetailsScreen(
+    entry: Entry, health: Health, message: Message?, onBack: () -> Unit, onEdit: () -> Unit, onDelete: () -> Unit,
+    onIgnoreAlerts: (Boolean) -> Unit,
+) {
     var confirmDelete by remember { mutableStateOf(false) }
     var visible by remember { mutableStateOf(false) }
     var passwordCopied by remember { mutableStateOf(false) }
@@ -310,6 +344,7 @@ fun DetailsScreen(entry: Entry, message: Message?, onBack: () -> Unit, onEdit: (
             IconTile(iconOf(entry))
             Text(entry.title, style = MaterialTheme.typography.headlineSmall)
         }
+        EntryProblems(entry, health, onIgnoreAlerts)
         Panel {
             if (entry.username.isNotEmpty()) {
                 Value(R.string.field_username, entry.username) {
@@ -333,7 +368,20 @@ fun DetailsScreen(entry: Entry, message: Message?, onBack: () -> Unit, onEdit: (
             if (passwordCopied) Muted(stringResource(R.string.password_copied, Clipboard.CLEAR_SECONDS))
         }
         if (entry.site.isNotEmpty() || entry.notes.isNotEmpty()) Panel {
-            if (entry.site.isNotEmpty()) Value(R.string.field_site, displaySite(entry.site))
+            val address = webAddress(entry.site)
+            if (address != null) {
+                val noBrowser = stringResource(R.string.no_browser)
+                val open = {
+                    try {
+                        context.startActivity(Intent(Intent.ACTION_VIEW, address.toUri()).addCategory(Intent.CATEGORY_BROWSABLE))
+                    } catch (_: ActivityNotFoundException) {
+                        Toast.makeText(context, noBrowser, Toast.LENGTH_LONG).show()
+                    }
+                }
+                Value(R.string.field_site, entry.site, onClick = open) {
+                    ActionIcon(R.drawable.ic_open, R.string.open_site, onClick = open)
+                }
+            } else if (entry.site.isNotEmpty()) Value(R.string.field_site, displaySite(entry.site))
             if (entry.site.isNotEmpty() && entry.notes.isNotEmpty()) HorizontalDivider()
             if (entry.notes.isNotEmpty()) Value(R.string.field_notes, entry.notes)
         }
@@ -359,8 +407,14 @@ fun DetailsScreen(entry: Entry, message: Message?, onBack: () -> Unit, onEdit: (
 }
 
 @Composable
-private fun Value(label: Int, value: String, font: FontFamily? = null, actions: @Composable RowScope.() -> Unit = {}) =
-    Row(verticalAlignment = Alignment.CenterVertically) {
+private fun Value(
+    label: Int, value: String, font: FontFamily? = null, onClick: (() -> Unit)? = null,
+    actions: @Composable RowScope.() -> Unit = {},
+) =
+    Row(
+        if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
         Column(Modifier.weight(1f)) {
             Text(
                 stringResource(label),
