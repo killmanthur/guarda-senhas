@@ -4,6 +4,7 @@ import android.content.Context
 import android.util.AtomicFile
 import br.app.guardasenhas.crypto.MasterPassword
 import br.app.guardasenhas.crypto.VaultCrypto
+import br.app.guardasenhas.sync.SyncCrypto
 import java.io.File
 import java.io.FileNotFoundException
 import javax.crypto.Cipher
@@ -44,6 +45,18 @@ class Vault(private val context: Context) {
         }
     }
 
+    /** Recria aqui um cofre que está no Drive, com a mesma chave mestra. */
+    fun restore(keys: KeyFile, masterKey: ByteArray, cipher: Cipher): VaultDatabase {
+        check(status() == Status.NONE)
+        writeKeys(keys.withBiometric(wrap(masterKey, cipher)))
+        return openDatabase(masterKey)
+    }
+
+    fun keys(): KeyFile = checkNotNull(readKeys())
+
+    /** Para os arquivos do Drive. Só existe enquanto o cofre está aberto. */
+    fun syncCrypto(): SyncCrypto = synchronized(Companion) { checkNotNull(crypto) }
+
     /** O iv da cópia presa à digital, ou nulo se a digital não abre mais o cofre. */
     fun biometricIv(): ByteArray? = readKeys()?.biometric?.iv
 
@@ -69,7 +82,10 @@ class Vault(private val context: Context) {
 
     /** Quem abre fecha com [close]: o app e o preenchimento automático dividem o mesmo banco aberto. */
     fun openDatabase(masterKey: ByteArray): VaultDatabase = synchronized(Companion) {
-        val database = shared ?: VaultDatabase.open(context, VaultCrypto.databaseKey(masterKey)).also { shared = it }
+        val database = shared ?: VaultDatabase.open(context, VaultCrypto.databaseKey(masterKey)).also {
+            shared = it
+            crypto = SyncCrypto(masterKey)
+        }
         users++
         database
     }
@@ -105,12 +121,14 @@ class Vault(private val context: Context) {
 
     companion object {
         private var shared: VaultDatabase? = null
+        private var crypto: SyncCrypto? = null
         private var users = 0
 
         fun close() = synchronized(this) {
             if (--users == 0) {
                 shared?.close()
                 shared = null
+                crypto = null
             }
         }
     }

@@ -5,6 +5,9 @@ import android.hardware.biometrics.BiometricManager
 import android.provider.Settings
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.LocalActivity
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.IntentSenderRequest
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
@@ -24,6 +27,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.ui.Modifier
@@ -43,10 +47,23 @@ fun App(model: AppViewModel, onLeave: () -> Unit = {}) {
     val message by model.message.collectAsStateWithLifecycle()
     val entries by model.entries.collectAsStateWithLifecycle()
     val busy by model.busy.collectAsStateWithLifecycle()
+    val sync by model.sync.collectAsStateWithLifecycle()
+    val consent by model.consent.collectAsStateWithLifecycle()
     val activity = checkNotNull(LocalActivity.current)
 
+    val google = rememberLauncherForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) {
+        model.consentAnswered(it.data)
+    }
+    LaunchedEffect(consent) {
+        consent?.let {
+            model.consentShown()
+            google.launch(IntentSenderRequest.Builder(it).build())
+        }
+    }
+
     val canGoBack = when (screen) {
-        is Screen.NewPassword, is Screen.ShowWords, is Screen.ConfirmWords, Screen.EnterPassword, Screen.EnterWords,
+        is Screen.NewPassword, is Screen.ShowWords, is Screen.ConfirmWords, is Screen.EnterPassword, is Screen.EnterWords,
+        is Screen.Restore, is Screen.DeleteFromDrive,
         is Screen.Details, is Screen.Edit, Screen.Settings, is Screen.ImportPreview, is Screen.FileLeft -> true
         else -> false
     }
@@ -59,7 +76,7 @@ fun App(model: AppViewModel, onLeave: () -> Unit = {}) {
         when (val current = screen) {
             Screen.Loading -> Unit
             Screen.Damaged -> DamagedScreen()
-            Screen.Welcome -> WelcomeScreen(message) { withPassword, wordCount ->
+            Screen.Welcome -> WelcomeScreen(message, { model.findInDrive(activity) }) { withPassword, wordCount ->
                 model.startCreation(activity, withPassword, wordCount)
             }
             is Screen.NewPassword -> NewPasswordScreen(current.wordCount != null, message, model::back) { password, again ->
@@ -70,21 +87,29 @@ fun App(model: AppViewModel, onLeave: () -> Unit = {}) {
                 model.finishCreation(activity, current, it)
             }
             is Screen.Locked -> LockedScreen(
-                current, message, { model.unlock(activity) }, model::openPasswordEntry, model::openWordEntry,
+                current, message, { model.unlock(activity) }, { model.openPasswordEntry() }, { model.openWordEntry() },
             )
-            Screen.EnterPassword -> EnterPasswordScreen(message, model::back) { model.unlockWithPassword(activity, it) }
-            Screen.EnterWords -> EnterWordsScreen(message, model::back) { model.unlockWithWords(activity, it) }
+            is Screen.Restore -> RestoreScreen(
+                current, message, model::back, { model.openPasswordEntry(current.vault) }, { model.openWordEntry(current.vault) },
+            )
+            is Screen.EnterPassword -> EnterPasswordScreen(message, model::back) {
+                model.unlockWithPassword(activity, it, current.remote)
+            }
+            is Screen.EnterWords -> EnterWordsScreen(message, model::back) {
+                model.unlockWithWords(activity, it, current.remote)
+            }
             Screen.Entries -> EntriesScreen(
-                entries, message, { model.lock() }, { model.openEditor(null) }, { model.openDetails(it.id) }, model::openSettings,
+                entries, message, sync.state?.deletedElsewhere == true, { model.lock() }, { model.openEditor(null) }, { model.openDetails(it.id) }, model::openSettings,
             )
             is Screen.Details -> entries?.find { it.id == current.id }?.let { entry ->
-                DetailsScreen(entry, message, model::back, { model.openEditor(entry) }, { model.delete(entry.id) })
+                DetailsScreen(entry, message, model::back, { model.openEditor(entry) }, { model.delete(entry) })
             }
             is Screen.Edit -> EditScreen(current.entry, current.isNew, message, back, model::keepDraft, model::save)
             is Screen.Pick -> PickScreen(current, entries.orEmpty(), message, onLeave, model::pick)
             Screen.Settings -> SettingsScreen(
                 message, model::back, model::readImport, { then -> model.approveExport(activity, then) }, model::export,
-            )
+            ) { SyncSection(sync, model::turnOnSync, model::turnOffSync, model::openDeleteFromDrive) }
+            is Screen.DeleteFromDrive -> DeleteFromDriveScreen(current, message, model::back) { model.deleteFromDrive(activity) }
             is Screen.ImportPreview -> ImportPreviewScreen(current.plan, message, model::back) { model.confirmImport(current) }
             is Screen.FileLeft -> FileLeftScreen(current, message, model::back) { model.deleteFile(current) }
         }

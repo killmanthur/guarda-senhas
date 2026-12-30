@@ -6,6 +6,7 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.content.IntentSender
 import android.net.Uri
 import android.os.SystemClock
 import android.provider.DocumentsContract
@@ -21,14 +22,25 @@ import br.app.guardasenhas.crypto.BiometricKey
 import br.app.guardasenhas.crypto.Bip39
 import br.app.guardasenhas.crypto.DecodedWords
 import br.app.guardasenhas.crypto.MasterPassword
+import br.app.guardasenhas.crypto.VaultCrypto
 import br.app.guardasenhas.crypto.WordList
 import br.app.guardasenhas.csv.ChromeCsv
 import br.app.guardasenhas.csv.ImportPlan
+import br.app.guardasenhas.sync.Drive
+import br.app.guardasenhas.sync.DriveException
+import br.app.guardasenhas.sync.GoogleAccess
+import br.app.guardasenhas.sync.GoogleException
+import br.app.guardasenhas.sync.RemoteVault
+import br.app.guardasenhas.sync.SyncCrypto
+import br.app.guardasenhas.sync.SyncResult
+import br.app.guardasenhas.sync.VaultSync
 import br.app.guardasenhas.vault.AppLink
 import br.app.guardasenhas.vault.Entry
+import br.app.guardasenhas.vault.SyncState
 import br.app.guardasenhas.vault.Vault
 import br.app.guardasenhas.vault.VaultDatabase
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
@@ -37,13 +49,16 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import java.io.ByteArrayOutputStream
+import java.io.IOException
 import java.io.InputStream
 import java.security.GeneralSecurityException
 import java.security.SecureRandom
+import java.util.UUID
 import javax.crypto.Cipher
 
 sealed interface Screen {
@@ -65,8 +80,13 @@ sealed interface Screen {
         val hasWords: Boolean,
         val askNow: Boolean,
     ) : Screen
-    data object EnterPassword : Screen
-    data object EnterWords : Screen
+
+    /** [remote]: o cofre do Drive a trazer para cá, ou nulo para abrir o deste aparelho. */
+    class EnterPassword(val remote: RemoteVault? = null) : Screen
+    class EnterWords(val remote: RemoteVault? = null) : Screen
+
+    /** Achou este cofre no Drive. */
+    class Restore(val vault: RemoteVault) : Screen
     data object Entries : Screen
     class Details(val id: String) : Screen
 
@@ -76,6 +96,7 @@ sealed interface Screen {
     /** Escolher a senha para outro app. [matching] são as que parecem ser dele. */
     class Pick(val requester: Requester, val matching: List<Entry>) : Screen
     data object Settings : Screen
+    class DeleteFromDrive(val done: Boolean = false) : Screen
     class ImportPreview(val file: Uri, val plan: ImportPlan) : Screen
 
     /** Depois de importar ou exportar: lembra que o arquivo tem as senhas abertas e oferece apagá-lo. */
@@ -87,6 +108,11 @@ sealed interface Message {
     class Text(val text: String) : Message
     data object NoFingerprintEnrolled : Message
 }
+
+/** [state] nulo se a sincronização nunca foi ativada. */
+data class SyncView(
+    val state: SyncState? = null, val running: Boolean = false, val problem: Message.Resource? = null,
+)
 
 class AppViewModel(app: Application) : AndroidViewModel(app) {
     private val vault = Vault(app)
@@ -111,6 +137,19 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     /** A senha escolhida ou guardada para [request]. */
     val outcome = _outcome.asStateFlow()
+
+    private val google = GoogleAccess(app)
+
+    private val _sync = MutableStateFlow(SyncView())
+    val sync = _sync.asStateFlow()
+
+    /** A tela do Google que a pessoa precisa ver agora. */
+    private val _consent = MutableStateFlow<IntentSender?>(null)
+    val consent = _consent.asStateFlow()
+    private var consentAnswer: CompletableDeferred<Intent?>? = null
+
+    private var syncJob: Job? = null
+    private var syncAgain = false
 
     private var exportApproved = false
     private var database: VaultDatabase? = null
@@ -170,7 +209,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 if (e is CancellationException) throw e
                 // Só o tipo do erro: a mensagem poderia citar algum dado do cofre.
                 Log.e("GuardaSenhas", "Falha: ${e.javaClass.name}")
-                _message.value = Message.Resource(failure)
+                _message.value = driveProblem(e) ?: Message.Resource(failure)
             }
         }
     }
@@ -241,10 +280,12 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     /** O Argon2 leva um instante: a tela mostra que o app não travou. */
-    private suspend fun <T> working(block: () -> T): T {
+    private suspend fun <T> working(block: () -> T): T = waiting { withContext(Dispatchers.Default) { block() } }
+
+    private suspend fun <T> waiting(block: suspend () -> T): T {
         _busy.value = true
         try {
-            return withContext(Dispatchers.Default) { block() }
+            return block()
         } finally {
             _busy.value = false
         }
@@ -262,7 +303,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         showEntries(withContext(Dispatchers.IO) { vault.unlockWithBiometric(released) })
     }
 
-    fun unlockWithWords(activity: Activity, text: String) = run(R.string.open_failed) {
+    fun unlockWithWords(activity: Activity, text: String, remote: RemoteVault?) = run(R.string.open_failed) {
         val decoded = withContext(Dispatchers.IO) {
             Bip39.decode(text, listOf("portuguese", "english", "spanish").map(::wordList))
         }
@@ -273,22 +314,28 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             DecodedWords.BadChecksum -> return@run say(R.string.words_bad_checksum)
         }
         val masterKey = try {
-            withContext(Dispatchers.IO) { vault.masterKeyFromRecovery(entropy) }
+            withContext(Dispatchers.IO) {
+                if (remote == null) vault.masterKeyFromRecovery(entropy)
+                else VaultCrypto.unwrapWithRecovery(checkNotNull(remote.keys.recovery), entropy)
+            }
         } catch (_: GeneralSecurityException) {
             return@run say(R.string.words_other_vault)
         } finally {
             entropy.fill(0)
         }
-        openWith(activity, masterKey)
+        if (remote == null) openWith(activity, masterKey) else restore(activity, remote, masterKey)
     }
 
-    fun unlockWithPassword(activity: Activity, password: String) = run(R.string.open_failed) {
+    fun unlockWithPassword(activity: Activity, password: String, remote: RemoteVault?) = run(R.string.open_failed) {
         val masterKey = try {
-            working { vault.masterKeyFromPassword(password) }
+            working {
+                if (remote == null) vault.masterKeyFromPassword(password)
+                else MasterPassword.unwrap(checkNotNull(remote.keys.password), password)
+            }
         } catch (_: GeneralSecurityException) {
             return@run say(R.string.password_wrong)
         }
-        openWith(activity, masterKey)
+        if (remote == null) openWith(activity, masterKey) else restore(activity, remote, masterKey)
     }
 
     private suspend fun openWith(activity: Activity, masterKey: ByteArray) {
@@ -348,8 +395,11 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 leaving is Screen.FileLeft -> leaving
                 else -> draft
             }
+            syncAgain = false
+            syncJob?.cancelAndJoin()
             entriesJob?.cancel()
             _entries.value = null
+            _sync.value = SyncView()
             withContext(NonCancellable + Dispatchers.IO) {
                 database = null
                 Vault.close()
@@ -388,7 +438,11 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         database = opened
         watchIdle()
         entriesJob?.cancel()
-        entriesJob = viewModelScope.launch { opened.entries().all().collect { _entries.value = it } }
+        entriesJob = viewModelScope.launch {
+            launch { opened.entries().syncStates().collect { state -> _sync.update { it.copy(state = state) } } }
+            opened.entries().all().collect { _entries.value = it }
+        }
+        startSync()
         when (val request = request) {
             null -> {
                 go(resume ?: Screen.Entries)
@@ -447,12 +501,14 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             _outcome.value = entry
         } else {
             go(Screen.Entries)
+            startSync()
         }
     }
 
-    fun delete(id: String) = run(R.string.save_failed) {
-        checkNotNull(database).entries().delete(id)
+    fun delete(entry: Entry) = run(R.string.save_failed) {
+        checkNotNull(database).entries().delete(entry)
         go(Screen.Entries)
+        startSync()
     }
 
     // --- Importar e exportar ---
@@ -469,16 +525,26 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         // Uma transação: ou entram todas, ou nenhuma.
         checkNotNull(database).entries().addAll(screen.plan.new)
         go(Screen.FileLeft(screen.file, exported = false, screen.plan.new.size))
+        startSync()
     }
 
     /** Pede a digital mesmo com o cofre aberto e, com ela, chama [then] para escolher onde salvar. */
     fun approveExport(activity: Activity, then: () -> Unit) = run(R.string.export_failed) {
-        val cipher = withContext(Dispatchers.IO) { vault.biometricIv()?.let(BiometricKey::decryptCipher) }
-            ?: return@run say(R.string.export_needs_fingerprint)
-        val released = fingerprint(activity, cipher, R.string.prompt_export) ?: return@run
-        withContext(Dispatchers.IO) { vault.verifyBiometric(released) }
+        if (!approved(activity, R.string.prompt_export)) return@run
         exportApproved = true
         then()
+    }
+
+    /** A digital, pedida de novo com o cofre já aberto, para o que não tem volta. */
+    private suspend fun approved(activity: Activity, @StringRes title: Int): Boolean {
+        val cipher = withContext(Dispatchers.IO) { vault.biometricIv()?.let(BiometricKey::decryptCipher) }
+        if (cipher == null) {
+            say(R.string.needs_fingerprint)
+            return false
+        }
+        val released = fingerprint(activity, cipher, title) ?: return false
+        withContext(Dispatchers.IO) { vault.verifyBiometric(released) }
+        return true
     }
 
     fun export(file: Uri?) {
@@ -529,9 +595,196 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         false
     }
 
+    // --- Google Drive ---
+
+    /** Ativa ou, se já está ativada, sincroniza agora. */
+    fun turnOnSync() = run(R.string.sync_failed) {
+        val dao = checkNotNull(database).entries()
+        _sync.update { it.copy(problem = null) }
+        try {
+            waiting { driveToken(ask = true) } ?: return@run
+        } catch (e: Exception) {
+            if (e is CancellationException) throw e
+            // Junto do botão, e não no topo da página, que pode estar fora da vista.
+            _sync.update { it.copy(problem = driveProblem(e) ?: Message.Resource(R.string.sync_failed)) }
+            return@run
+        }
+        val state = dao.syncState()
+        if (state?.enabled != true) dao.saveSyncState(
+            SyncState(deviceId = state?.deviceId ?: UUID.randomUUID().toString(), enabled = true),
+        )
+        startSync()
+    }
+
+    /** Só para de sincronizar. O que está no Drive continua lá. */
+    fun turnOffSync() = run(R.string.save_failed) {
+        val dao = checkNotNull(database).entries()
+        syncAgain = false
+        syncJob?.cancelAndJoin()
+        dao.syncState()?.let { dao.saveSyncState(it.copy(enabled = false, deletedElsewhere = false)) }
+        _sync.update { it.copy(problem = null) }
+    }
+
+    fun deleteFromDrive(activity: Activity) = run(R.string.drive_delete_failed) {
+        if (!approved(activity, R.string.drive_delete)) return@run
+        val dao = checkNotNull(database).entries()
+        // Espera terminar, em vez de cancelar: um envio no meio do caminho recriaria o arquivo depois de apagado.
+        syncAgain = false
+        waiting { syncJob?.join() }
+        // Desliga antes: se a rede cair no meio, este aparelho não manda tudo de novo.
+        dao.syncState()?.let {
+            dao.saveSyncState(it.copy(enabled = false, uploaded = false, lastSyncAt = 0, deletedElsewhere = false))
+        }
+        val deleted = try {
+            waiting { withDrive(ask = true) { it.deleteAll() } } != null
+        } catch (e: Exception) {
+            if (e is CancellationException) throw e
+            false
+        }
+        if (!deleted) return@run say(R.string.drive_delete_failed)
+        dao.clearSyncBase()
+        _sync.update { it.copy(problem = null) }
+        go(Screen.DeleteFromDrive(done = true))
+    }
+
+    /** Na primeira abertura: procura um cofre deixado por outro aparelho. */
+    fun findInDrive(activity: Activity) = run(R.string.open_failed) {
+        when (fingerprintSupport(activity)) {
+            FingerprintSupport.NONE_ENROLLED -> _message.value = Message.NoFingerprintEnrolled
+            FingerprintSupport.UNAVAILABLE -> say(R.string.bio_unavailable)
+            FingerprintSupport.READY -> {
+                var asked = false
+                val found = waiting {
+                    withDrive(ask = true) {
+                        asked = true
+                        it.find()
+                    }
+                }
+                if (found != null) go(Screen.Restore(found)) else if (asked) say(R.string.restore_none)
+            }
+        }
+    }
+
+    private suspend fun restore(activity: Activity, remote: RemoteVault, masterKey: ByteArray) {
+        try {
+            val crypto = SyncCrypto(masterKey)
+            // Antes de criar qualquer coisa: se algum arquivo não abrir, nada fica pela metade.
+            val snapshots = withContext(Dispatchers.Default) { remote.files.map(crypto::open) }
+            val cipher = withContext(Dispatchers.IO) { BiometricKey.newEncryptCipher() }
+            val released = fingerprint(activity, cipher, R.string.prompt_create) ?: return
+            val opened = try {
+                withContext(NonCancellable + Dispatchers.IO) {
+                    val opened = vault.restore(remote.keys, masterKey, released)
+                    try {
+                        opened.entries().merge(snapshots, "")
+                        opened.entries().saveSyncState(SyncState(deviceId = UUID.randomUUID().toString(), enabled = true))
+                    } catch (e: Exception) {
+                        Vault.close()
+                        throw e
+                    }
+                    opened
+                }
+            } catch (e: Exception) {
+                // As chaves podem já estar no disco: a tela inicial mostra em que pé ficou.
+                showStart()
+                throw e
+            }
+            showEntries(opened)
+        } finally {
+            masterKey.fill(0)
+        }
+    }
+
+    /** Ao abrir o cofre e a cada mudança. Uma por vez; se algo mudar durante, faz outra no fim. */
+    private fun startSync() {
+        // No preenchimento a tela fecha em seguida: fica para quando o app for aberto.
+        if (request != null || locking) return
+        val opened = database ?: return
+        syncAgain = true
+        if (syncJob?.isActive == true) return
+        syncJob = viewModelScope.launch {
+            while (syncAgain) {
+                syncAgain = false
+                syncOnce(opened)
+            }
+        }
+    }
+
+    private suspend fun syncOnce(opened: VaultDatabase) {
+        val dao = opened.entries()
+        if (dao.syncState()?.enabled != true) return
+        _sync.update { it.copy(running = true) }
+        var problem: Message.Resource? = null
+        try {
+            val keys = withContext(Dispatchers.IO) { vault.keys() }
+            val suffix = getApplication<Application>().getString(R.string.sync_conflict_suffix)
+            val result = withDrive(ask = false) { sync ->
+                // Trocar uma senha enquanto ela é editada faria a edição passar por cima do que chegou.
+                sync.run(dao, vault.syncCrypto(), keys, suffix) { _screen.first { it !is Screen.Edit } }
+            }
+            problem = when (result) {
+                null -> Message.Resource(R.string.sync_needs_access)
+                SyncResult.OTHER_VAULT -> Message.Resource(R.string.sync_other_vault)
+                SyncResult.DONE, SyncResult.DELETED_ELSEWHERE -> null
+            }
+        } catch (e: Exception) {
+            if (e is CancellationException) throw e
+            Log.e("GuardaSenhas", "Falha ao sincronizar: ${e.javaClass.name}")
+            problem = driveProblem(e) ?: Message.Resource(R.string.sync_failed)
+        } finally {
+            _sync.update { it.copy(running = false, problem = problem) }
+        }
+    }
+
+    private fun driveProblem(e: Exception): Message.Resource? = when (e) {
+        is GoogleException -> Message.Resource(R.string.sync_google_failed, e.code)
+        is DriveException -> Message.Resource(R.string.sync_drive_failed, e.status)
+        is IOException -> if (e.javaClass.name.startsWith("java.net") || e is javax.net.ssl.SSLException) {
+            Message.Resource(R.string.sync_offline)
+        } else null
+        else -> null
+    }
+
+    /** Nulo se falta a autorização da pessoa. Só mostra a tela do Google com [ask]. */
+    private suspend fun <T : Any> withDrive(ask: Boolean, block: suspend (VaultSync) -> T?): T? {
+        val token = driveToken(ask) ?: return null
+        return try {
+            block(VaultSync(Drive(token)))
+        } catch (e: DriveException) {
+            if (e.status != 401) throw e
+            // O acesso venceu: busca outro, uma vez.
+            google.forget(token)
+            block(VaultSync(Drive(driveToken(ask) ?: return null)))
+        }
+    }
+
+    private suspend fun driveToken(ask: Boolean): String? = when (val answer = google.request()) {
+        is GoogleAccess.Answer.Token -> answer.value
+        is GoogleAccess.Answer.Ask -> if (!ask) null else {
+            val reply = CompletableDeferred<Intent?>()
+            consentAnswer = reply
+            _consent.value = answer.screen
+            try {
+                google.read(reply.await())
+            } finally {
+                _consent.value = null
+                consentAnswer = null
+            }
+        }
+    }
+
+    fun consentShown() {
+        _consent.value = null
+    }
+
+    fun consentAnswered(answer: Intent?) {
+        consentAnswer?.complete(answer)
+    }
+
     // --- Navegação ---
 
     fun openSettings() = go(Screen.Settings)
+    fun openDeleteFromDrive() = go(Screen.DeleteFromDrive())
 
     fun openDetails(id: String) = go(Screen.Details(id))
     fun openEditor(entry: Entry?) = go(Screen.Edit(entry))
@@ -541,8 +794,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         touched()
         if (database != null && !locking) draft = Screen.Edit(entry, isNew)
     }
-    fun openWordEntry() = go(Screen.EnterWords)
-    fun openPasswordEntry() = go(Screen.EnterPassword)
+    fun openWordEntry(remote: RemoteVault? = null) = go(Screen.EnterWords(remote))
+    fun openPasswordEntry(remote: RemoteVault? = null) = go(Screen.EnterPassword(remote))
 
     fun back() {
         if (work?.isActive == true) return
@@ -552,16 +805,22 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 forgetNewSecrets()
                 go(Screen.Welcome)
             }
-            Screen.EnterWords, Screen.EnterPassword -> viewModelScope.launch { showStart() }
+            is Screen.EnterWords -> leaveEntry(current.remote)
+            is Screen.EnterPassword -> leaveEntry(current.remote)
+            is Screen.Restore -> go(Screen.Welcome)
             is Screen.Details -> go(Screen.Entries)
             is Screen.Edit -> {
                 draft = null
                 go(if (current.isNew || current.entry == null) Screen.Entries else Screen.Details(current.entry.id))
             }
             Screen.Settings -> go(Screen.Entries)
-            is Screen.ImportPreview, is Screen.FileLeft -> go(Screen.Settings)
+            is Screen.ImportPreview, is Screen.FileLeft, is Screen.DeleteFromDrive -> go(Screen.Settings)
             else -> Unit
         }
+    }
+
+    private fun leaveEntry(remote: RemoteVault?) {
+        if (remote != null) go(Screen.Restore(remote)) else viewModelScope.launch { showStart() }
     }
 
     private fun say(@StringRes id: Int, vararg args: Any) {

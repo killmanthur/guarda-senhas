@@ -41,6 +41,8 @@ class KeyFile(val recovery: ByteArray?, val password: PasswordCopy?, val biometr
                 recovery = if (root.has("recovery")) decode(root.getString("recovery")) else null,
                 password = root.optJSONObject("password")?.let {
                     require(it.getString("kdf") == ARGON2ID) { "Derivação desconhecida" }
+                    // O arquivo também pode vir do Drive: contas absurdas travariam o celular.
+                    require(it.getInt("memoryKb") <= 1024 * 1024 && it.getInt("passes") <= 100)
                     PasswordCopy(
                         decode(it.getString("salt")), it.getInt("memoryKb"), it.getInt("passes"), it.getInt("lanes"),
                         decode(it.getString("wrapped")),

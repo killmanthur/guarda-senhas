@@ -63,7 +63,7 @@ fun DamagedScreen() = Page(stringResource(R.string.damaged_title)) {
 }
 
 @Composable
-fun WelcomeScreen(message: Message?, onCreate: (withPassword: Boolean, wordCount: Int?) -> Unit) =
+fun WelcomeScreen(message: Message?, onRestore: () -> Unit, onCreate: (withPassword: Boolean, wordCount: Int?) -> Unit) =
     Page(stringResource(R.string.app_name)) {
         var withPassword by remember { mutableStateOf(true) }
         var withWords by remember { mutableStateOf(false) }
@@ -93,6 +93,7 @@ fun WelcomeScreen(message: Message?, onCreate: (withPassword: Boolean, wordCount
             enabled = withPassword || withWords,
         )
         MessageText(message)
+        AppButton(stringResource(R.string.restore_action), onRestore, kind = ButtonKind.SECONDARY, icon = R.drawable.ic_drive)
     }
 
 @Composable
