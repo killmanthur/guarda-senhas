@@ -3,6 +3,7 @@ package br.app.guardasenhas
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import br.app.guardasenhas.crypto.VaultCrypto
+import br.app.guardasenhas.vault.AppLink
 import br.app.guardasenhas.vault.Entry
 import br.app.guardasenhas.vault.VaultDatabase
 import kotlinx.coroutines.flow.first
@@ -66,6 +67,21 @@ class VaultDatabaseTest {
         assertThrows(Exception::class.java) { open(VaultCrypto.databaseKey(ByteArray(32) { 8 })) }
         open(key).run {
             assertEquals(listOf(entry), entries().all().first())
+            close()
+        }
+    }
+
+    @Test
+    fun deletingAnEntryForgetsItsApps() = runBlocking {
+        open(key).run {
+            val link = AppLink(entry.id, "com.exemplo", "certificado")
+            entries().save(entry)
+            entries().saveLinks(listOf(link))
+            // Editar a senha não pode esquecer o app.
+            entries().save(entry.copy(password = "outra"))
+            assertEquals(listOf(link), entries().links())
+            entries().delete(entry.id)
+            assertEquals(emptyList<AppLink>(), entries().links())
             close()
         }
     }

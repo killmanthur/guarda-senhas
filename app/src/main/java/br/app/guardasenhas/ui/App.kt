@@ -38,7 +38,7 @@ import br.app.guardasenhas.R
 import br.app.guardasenhas.Screen
 
 @Composable
-fun App(model: AppViewModel) {
+fun App(model: AppViewModel, onLeave: () -> Unit = {}) {
     val screen by model.screen.collectAsStateWithLifecycle()
     val message by model.message.collectAsStateWithLifecycle()
     val entries by model.entries.collectAsStateWithLifecycle()
@@ -47,10 +47,12 @@ fun App(model: AppViewModel) {
 
     val canGoBack = when (screen) {
         is Screen.NewPassword, is Screen.ShowWords, is Screen.ConfirmWords, Screen.EnterPassword, Screen.EnterWords,
-        is Screen.Details, is Screen.Edit -> true
+        is Screen.Details, is Screen.Edit, Screen.Settings, is Screen.ImportPreview, is Screen.FileLeft -> true
         else -> false
     }
-    BackHandler(enabled = canGoBack, onBack = model::back)
+    // No preenchimento, a edição é a primeira tela depois da digital: voltar dela é desistir.
+    val back = if (model.request != null && screen is Screen.Edit) onLeave else model::back
+    BackHandler(enabled = canGoBack, onBack = back)
 
     // key: cada tela começa com os campos limpos, mesmo que seja do mesmo tipo que a anterior.
     key(screen) {
@@ -73,12 +75,18 @@ fun App(model: AppViewModel) {
             Screen.EnterPassword -> EnterPasswordScreen(message, model::back) { model.unlockWithPassword(activity, it) }
             Screen.EnterWords -> EnterWordsScreen(message, model::back) { model.unlockWithWords(activity, it) }
             Screen.Entries -> EntriesScreen(
-                entries, message, model::lock, { model.openEditor(null) }, { model.openDetails(it.id) },
+                entries, message, model::lock, { model.openEditor(null) }, { model.openDetails(it.id) }, model::openSettings,
             )
             is Screen.Details -> entries?.find { it.id == current.id }?.let { entry ->
                 DetailsScreen(entry, message, model::back, { model.openEditor(entry) }, { model.delete(entry.id) })
             }
-            is Screen.Edit -> EditScreen(current.entry, message, model::back, model::save)
+            is Screen.Edit -> EditScreen(current.entry, current.isNew, message, back, model::save)
+            is Screen.Pick -> PickScreen(current, entries.orEmpty(), message, onLeave, model::pick)
+            Screen.Settings -> SettingsScreen(
+                message, model::back, model::readImport, { then -> model.approveExport(activity, then) }, model::export,
+            )
+            is Screen.ImportPreview -> ImportPreviewScreen(current.plan, message, model::back) { model.confirmImport(current) }
+            is Screen.FileLeft -> FileLeftScreen(current, message, model::back) { model.deleteFile(current) }
         }
     }
     if (busy) Dialog(onDismissRequest = {}) { CircularProgressIndicator() }

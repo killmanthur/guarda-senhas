@@ -2,25 +2,37 @@ package br.app.guardasenhas
 
 import android.app.Activity
 import android.app.Application
+import android.net.Uri
+import android.provider.DocumentsContract
 import android.util.Log
 import androidx.annotation.StringRes
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import br.app.guardasenhas.autofill.AutofillRequest
+import br.app.guardasenhas.autofill.Requester
+import br.app.guardasenhas.autofill.hostOf
 import br.app.guardasenhas.crypto.BiometricKey
 import br.app.guardasenhas.crypto.Bip39
 import br.app.guardasenhas.crypto.DecodedWords
 import br.app.guardasenhas.crypto.MasterPassword
 import br.app.guardasenhas.crypto.WordList
+import br.app.guardasenhas.csv.ChromeCsv
+import br.app.guardasenhas.csv.ImportPlan
+import br.app.guardasenhas.vault.AppLink
 import br.app.guardasenhas.vault.Entry
 import br.app.guardasenhas.vault.Vault
 import br.app.guardasenhas.vault.VaultDatabase
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.io.ByteArrayOutputStream
+import java.io.InputStream
 import java.security.GeneralSecurityException
 import java.security.SecureRandom
 import javax.crypto.Cipher
@@ -49,8 +61,16 @@ sealed interface Screen {
     data object Entries : Screen
     class Details(val id: String) : Screen
 
-    /** [entry] nulo para uma senha nova. */
-    class Edit(val entry: Entry?) : Screen
+    /** [entry] nulo para uma senha nova; com [isNew], é um rascunho a completar. */
+    class Edit(val entry: Entry?, val isNew: Boolean = entry == null) : Screen
+
+    /** Escolher a senha para outro app. [matching] são as que parecem ser dele. */
+    class Pick(val requester: Requester, val matching: List<Entry>) : Screen
+    data object Settings : Screen
+    class ImportPreview(val file: Uri, val plan: ImportPlan) : Screen
+
+    /** Depois de importar ou exportar: lembra que o arquivo tem as senhas abertas e oferece apagá-lo. */
+    class FileLeft(val file: Uri, val exported: Boolean, val count: Int, val deleted: Boolean = false) : Screen
 }
 
 sealed interface Message {
@@ -75,6 +95,15 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     private val _entries = MutableStateFlow<List<Entry>?>(null)
     val entries = _entries.asStateFlow()
 
+    /** Preenchido só quando outro app pediu ou enviou uma senha. */
+    var request: AutofillRequest? = null
+
+    private val _outcome = MutableStateFlow<Entry?>(null)
+
+    /** A senha escolhida ou guardada para [request]. */
+    val outcome = _outcome.asStateFlow()
+
+    private var exportApproved = false
     private var database: VaultDatabase? = null
     private var entriesJob: Job? = null
     private var newEntropy: ByteArray? = null
@@ -238,13 +267,16 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     private suspend fun openWith(activity: Activity, masterKey: ByteArray) {
         try {
             val opened = withContext(Dispatchers.IO) { vault.openDatabase(masterKey) }
-            showEntries(opened)
+            database = opened // Desde já, para ser fechado mesmo se a tela sumir no meio.
+            // No preenchimento, mostrar o cofre pode já fechar a tela: a digital vem antes.
+            if (request == null) showEntries(opened)
             try {
                 renewFingerprint(activity, masterKey)
             } catch (_: GeneralSecurityException) {
                 // O cofre já está aberto; só a digital ficou para a próxima.
                 say(R.string.bio_unavailable)
             }
+            if (request != null) showEntries(opened)
         } finally {
             masterKey.fill(0)
         }
@@ -273,25 +305,74 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         if (work?.isActive == true) return
         entriesJob?.cancel()
         _entries.value = null
-        val closing = database
+        val wasOpen = database != null
         database = null
         work = viewModelScope.launch {
-            withContext(Dispatchers.IO) { closing?.close() }
+            withContext(Dispatchers.IO) { if (wasOpen) Vault.close() }
             showStart()
         }
     }
 
     // --- Senhas ---
 
-    private fun showEntries(opened: VaultDatabase) {
+    private suspend fun showEntries(opened: VaultDatabase) {
         database = opened
         entriesJob = viewModelScope.launch { opened.entries().all().collect { _entries.value = it } }
-        go(Screen.Entries)
+        when (val request = request) {
+            null -> go(Screen.Entries)
+            is AutofillRequest.Fill -> {
+                val matching = matching(opened, request.requester)
+                // Uma só, e certa: a digital já foi a confirmação.
+                if (matching.size == 1) _outcome.value = matching.single()
+                else go(Screen.Pick(request.requester, matching))
+            }
+            is AutofillRequest.Save -> {
+                val known = matching(opened, request.requester).find { it.username == request.username }
+                go(Screen.Edit(known?.copy(password = request.password) ?: draft(request), isNew = known == null))
+            }
+        }
+    }
+
+    private suspend fun matching(opened: VaultDatabase, requester: Requester): List<Entry> {
+        val links = opened.entries().links()
+        return opened.entries().all().first().filter { requester.matches(it, links) }
+    }
+
+    private fun draft(request: AutofillRequest.Save): Entry {
+        val now = System.currentTimeMillis()
+        val host = request.requester.host
+        return Entry(
+            title = host?.let(::hostOf) ?: request.requester.label,
+            site = host.orEmpty(),
+            username = request.username, password = request.password, notes = "",
+            createdAt = now, updatedAt = now,
+        )
+    }
+
+    fun pick(entry: Entry) = run(R.string.open_failed) {
+        linkToApp(entry)
+        _outcome.value = entry
+    }
+
+    /**
+     * Da próxima vez, o mesmo app recebe esta senha direto. Só para telas do próprio app: se ele diz mostrar um
+     * site sem ser um navegador conhecido, o site muda e a escolha não valeria para o seguinte.
+     */
+    private suspend fun linkToApp(entry: Entry) {
+        val requester = checkNotNull(request).requester
+        if (requester.host != null) return
+        checkNotNull(database).entries()
+            .saveLinks(requester.certificates.map { AppLink(entry.id, requester.packageName, it) })
     }
 
     fun save(entry: Entry) = run(R.string.save_failed) {
         checkNotNull(database).entries().save(entry)
-        go(Screen.Entries)
+        if (request != null) {
+            linkToApp(entry)
+            _outcome.value = entry
+        } else {
+            go(Screen.Entries)
+        }
     }
 
     fun delete(id: String) = run(R.string.save_failed) {
@@ -299,7 +380,83 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         go(Screen.Entries)
     }
 
+    // --- Importar e exportar ---
+
+    fun readImport(file: Uri) = run(R.string.import_failed) {
+        val plan = withContext(Dispatchers.IO) {
+            val bytes = checkNotNull(resolver.openInputStream(file)).use(::readLimited) ?: return@withContext null
+            ChromeCsv.plan(bytes.decodeToString(), checkNotNull(database).entries().all().first(), System.currentTimeMillis())
+        }
+        if (plan == null) say(R.string.import_not_csv) else go(Screen.ImportPreview(file, plan))
+    }
+
+    fun confirmImport(screen: Screen.ImportPreview) = run(R.string.save_failed) {
+        // Uma transação: ou entram todas, ou nenhuma.
+        checkNotNull(database).entries().addAll(screen.plan.new)
+        go(Screen.FileLeft(screen.file, exported = false, screen.plan.new.size))
+    }
+
+    /** Pede a digital mesmo com o cofre aberto e, com ela, chama [then] para escolher onde salvar. */
+    fun approveExport(activity: Activity, then: () -> Unit) = run(R.string.export_failed) {
+        val cipher = withContext(Dispatchers.IO) { vault.biometricIv()?.let(BiometricKey::decryptCipher) }
+            ?: return@run say(R.string.export_needs_fingerprint)
+        val released = fingerprint(activity, cipher, R.string.prompt_export) ?: return@run
+        withContext(Dispatchers.IO) { vault.verifyBiometric(released) }
+        exportApproved = true
+        then()
+    }
+
+    fun export(file: Uri?) {
+        val approved = exportApproved
+        exportApproved = false
+        if (file == null) return
+        run(R.string.export_failed) {
+            try {
+                check(approved)
+                val all = checkNotNull(database).entries().all().first()
+                withContext(Dispatchers.IO) {
+                    checkNotNull(resolver.openOutputStream(file, "wt")).use { it.write(ChromeCsv.write(all).toByteArray()) }
+                }
+                go(Screen.FileLeft(file, exported = true, all.size))
+            } catch (e: Exception) {
+                // Não deixa para trás um arquivo vazio ou pela metade.
+                withContext(NonCancellable + Dispatchers.IO) { deleteQuietly(file) }
+                throw e
+            }
+        }
+    }
+
+    fun deleteFile(screen: Screen.FileLeft) = run(R.string.file_delete_failed) {
+        if (withContext(Dispatchers.IO) { deleteQuietly(screen.file) }) {
+            go(Screen.FileLeft(screen.file, screen.exported, screen.count, deleted = true))
+        } else {
+            say(R.string.file_delete_failed)
+        }
+    }
+
+    private val resolver get() = getApplication<Application>().contentResolver
+
+    /** Nulo se passar do limite: um arquivo de senhas não chega perto disso. */
+    private fun readLimited(input: InputStream): ByteArray? {
+        val bytes = ByteArrayOutputStream()
+        val buffer = ByteArray(64 * 1024)
+        while (true) {
+            val read = input.read(buffer)
+            if (read < 0) return bytes.toByteArray()
+            bytes.write(buffer, 0, read)
+            if (bytes.size() > MAX_IMPORT_BYTES) return null
+        }
+    }
+
+    private fun deleteQuietly(file: Uri): Boolean = try {
+        DocumentsContract.deleteDocument(resolver, file)
+    } catch (_: Exception) {
+        false
+    }
+
     // --- Navegação ---
+
+    fun openSettings() = go(Screen.Settings)
 
     fun openDetails(id: String) = go(Screen.Details(id))
     fun openEditor(entry: Entry?) = go(Screen.Edit(entry))
@@ -317,6 +474,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             Screen.EnterWords, Screen.EnterPassword -> viewModelScope.launch { showStart() }
             is Screen.Details -> go(Screen.Entries)
             is Screen.Edit -> go(if (current.entry == null) Screen.Entries else Screen.Details(current.entry.id))
+            Screen.Settings -> go(Screen.Entries)
+            is Screen.ImportPreview, is Screen.FileLeft -> go(Screen.Settings)
             else -> Unit
         }
     }
@@ -338,6 +497,10 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     override fun onCleared() {
         forgetNewSecrets()
-        database?.close()
+        if (database != null) Vault.close()
+    }
+
+    private companion object {
+        const val MAX_IMPORT_BYTES = 10 * 1024 * 1024
     }
 }

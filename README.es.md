@@ -11,8 +11,8 @@
 </div>
 
 > [!WARNING]
-> **En desarrollo.** Aún no hay exportación ni sincronización: si desinstalas la app, borras sus datos o pierdes el teléfono,
-> las contraseñas se pierden, **aunque tengas la contraseña maestra o las palabras de recuperación**. No guardes aquí la única copia de una contraseña.
+> **En desarrollo.** Aún no hay sincronización: si desinstalas la app, borras sus datos o pierdes el teléfono, las contraseñas
+> se pierden, **incluso con la contraseña maestra o las palabras de recuperación**. No dejes aquí la única copia de una contraseña.
 
 ## Lo que ya funciona
 
@@ -22,10 +22,11 @@
   inglés o español) o ambas.
 - Crear, buscar, ver, editar y eliminar contraseñas.
 - Capturas, grabación de pantalla y miniatura en apps recientes bloqueadas.
+- Completar y guardar inicios de sesión de otras apps y sitios (Autofill), siempre con la huella, la contraseña maestra o las palabras.
+- Importar el CSV de contraseñas de Chrome y exportar en el mismo formato. Exportar pide la huella.
 
 ## Próximos pasos
 
-- [ ] Autocompletar (Autofill) e importar/exportar el CSV de Chrome
 - [ ] Bloqueo por inactividad y copiar con limpieza a los 30 s
 - [ ] Sincronización cifrada en la carpeta oculta de Google Drive
 - [ ] Alerta de contraseñas filtradas, débiles o repetidas, con Have I Been Pwned
@@ -48,6 +49,18 @@ Los códigos 2FA quedan fuera a propósito: junto a las contraseñas dejarían d
 
 **Límites actuales:** una vez abierta, la bóveda solo se bloquea con el botón del candado o cuando Android cierra la app. Un
 teléfono con root o una app maliciosa de accesibilidad puede leer lo que aparece en pantalla.
+
+## Cómo funciona el autocompletado
+
+- La sugerencia que aparece en la otra app solo dice "Guarda Senhas". La bóveda sigue bloqueada hasta que usas la huella.
+- **Sitios:** la contraseña se ofrece en la dirección guardada y sus subdominios, solo en páginas https y solo en navegadores
+  conocidos. Cualquier app puede decir que muestra el sitio de tu banco; en ese caso aparece un aviso y no se sugiere nada.
+- **Apps:** la primera vez eliges la contraseña. La elección queda ligada a esa app y a su firma: una copia falsa con el mismo
+  nombre no recibe nada.
+- En Chrome, activa también *Configuración → Servicios de autocompletar → Autocompletar con otro servicio*.
+- Se probó en un emulador con apps de prueba, todavía no en Chrome real. No hay sugerencias dentro del teclado.
+
+El **CSV no tiene ninguna protección**: quien abra el archivo ve todas las contraseñas. Después de importar o exportar, la app ofrece borrarlo.
 
 ## Compilar
 
