@@ -17,7 +17,7 @@
 
 ## Lo que ya funciona
 
-- Bóveda cifrada en el dispositivo. Internet solo se usa si activas la sincronización.
+- Bóveda cifrada en el dispositivo. Internet solo se usa para ver si una contraseña se filtró y, si lo activas, para sincronizar.
 - Sincronizar entre teléfonos y recuperar la bóveda con la carpeta oculta de tu Google Drive, todo cifrado antes de salir.
 - Abrir con la huella. La clave vive en el hardware seguro del teléfono y cada uso pide una huella.
 - Para cuando la huella deje de funcionar, tú eliges: una contraseña maestra, 12 o 24 palabras de recuperación (en portugués,
@@ -28,11 +28,12 @@
 - Copiar la contraseña, con limpieza del portapapeles en unos 30 segundos.
 - Completar y guardar inicios de sesión de otras apps y sitios (Autofill), siempre con la huella, la contraseña maestra o las palabras.
 - Crear una contraseña segura al registrarte en un sitio o app: se guarda y se completa al momento.
+- Avisar de contraseñas filtradas, repetidas o débiles, con cuántas veces apareció cada una en filtraciones.
+- Abrir el sitio de una contraseña directo en el navegador.
 - Importar el CSV de contraseñas de Chrome y exportar en el mismo formato. Exportar pide la huella.
 
 ## Próximos pasos
 
-- [ ] Alerta de contraseñas filtradas, débiles o repetidas, con Have I Been Pwned
 - [ ] Extensión de Chrome vinculada por código QR y aprobada en el teléfono
 
 Los códigos 2FA quedan fuera a propósito: junto a las contraseñas dejarían de ser un segundo factor.
@@ -82,6 +83,18 @@ El **CSV no tiene ninguna protección**: quien abra el archivo ve todas las cont
 - Borrar del Drive pide la huella y escribir "eliminar". Los demás teléfonos lo notan, dejan de sincronizar y conservan las suyas.
 - Ya funcionó en un teléfono con una cuenta real de Google; con dos teléfonos a la vez solo se probó con un Drive simulado.
 
+## Cómo sabemos que una contraseña se filtró
+
+- La app usa [Have I Been Pwned](https://haveibeenpwned.com/Passwords), que reúne contraseñas expuestas cuando se hackearon sitios.
+  Calcula el SHA-1 de la contraseña y envía **solo los 5 primeros de sus 40 caracteres**. El servicio devuelve todos los códigos que
+  empiezan igual, y la comparación se hace en el teléfono. La contraseña, el sitio y el usuario no salen de él. El servicio ve tu
+  IP, como cualquier sitio.
+- El número cuenta a todos los que usaron la contraseña: no significa que hayan entrado en tu cuenta.
+- Con la bóveda abierta, revisa las nuevas y las que llevan una semana sin revisar. En el autocompletado, revisa la del sitio,
+  esperando 2 segundos como máximo, y las que falten en segundo plano. En ese caso la bóveda solo se cierra al terminar.
+- Las repetidas y las débiles se encuentran en el dispositivo, sin internet. La fuerza la mide
+  [zxcvbn](https://github.com/nulab/zxcvbn4j), que conoce sobre todo palabras comunes en inglés: una débil en español puede pasar.
+
 ## Compilar
 
 Necesitas JDK 17 o posterior y el Android SDK.
@@ -101,4 +114,4 @@ en el código. Para usar tu propia clave de firma, guárdala como `app/debug.key
 
 ## Licencia
 
-[MIT](LICENSE). Los componentes de terceros mantienen las suyas: Google Play Services (términos del Android SDK, solo para autorizar Drive), SQLCipher (BSD de 3 cláusulas), Tink (Apache 2.0), Bouncy Castle (MIT), listas BIP-39 (MIT), [iconos Tabler](https://github.com/tabler/tabler-icons) (MIT).
+[MIT](LICENSE). Los componentes de terceros mantienen las suyas: Google Play Services (términos del Android SDK, solo para autorizar Drive), SQLCipher (BSD de 3 cláusulas), Tink (Apache 2.0), Bouncy Castle (MIT), listas BIP-39 (MIT), [zxcvbn4j](https://github.com/nulab/zxcvbn4j) (MIT), [iconos Tabler](https://github.com/tabler/tabler-icons) (MIT).

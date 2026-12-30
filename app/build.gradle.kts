@@ -49,6 +49,8 @@ dependencies {
     implementation(libs.bouncycastle)
     // Só para a pessoa autorizar o acesso à pasta escondida do Drive.
     implementation(libs.play.services.auth)
+    // Diz se uma senha é fácil de adivinhar, sem internet.
+    implementation(libs.zxcvbn)
 
     testImplementation(libs.junit)
     testImplementation(libs.json)

@@ -21,7 +21,7 @@
 
 ## O que já funciona
 
-- Cofre criptografado no aparelho. A internet só é usada se você ativar a sincronização.
+- Cofre criptografado no aparelho. A internet só é usada para ver se uma senha vazou e, se você ativar, para sincronizar.
 - Sincronizar entre celulares e recuperar o cofre pela pasta escondida do seu Google Drive, com tudo cifrado antes de sair.
 - Abrir com a digital. A chave fica no hardware seguro do celular e cada uso pede uma digital.
 - Para quando a digital deixar de funcionar, você escolhe: uma senha mestra, 12 ou 24 palavras de recuperação (em português,
@@ -32,11 +32,12 @@
 - Copiar a senha, com limpeza da área de transferência em cerca de 30 segundos.
 - Preencher e guardar logins de outros apps e sites (Autofill), sempre com a digital, a senha mestra ou as palavras.
 - Criar uma senha forte ao se cadastrar em um site ou app: ela é guardada e preenchida na hora.
+- Avisar de senhas vazadas, repetidas ou fracas, com quantas vezes cada uma apareceu em vazamentos.
+- Abrir o site de uma senha direto no navegador.
 - Importar o CSV de senhas do Chrome, e exportar no mesmo formato. Exportar pede a digital.
 
 ## Próximos passos
 
-- [ ] Alerta de senha vazada, fraca ou repetida, com o Have I Been Pwned
 - [ ] Extensão do Chrome pareada por QR code e aprovada no celular
 
 Códigos 2FA ficam de fora de propósito: junto das senhas, deixariam de ser um segundo fator.
@@ -98,6 +99,17 @@ O **CSV não tem proteção nenhuma**: quem abrir o arquivo vê todas as senhas.
 - Já funcionou em um celular com uma conta do Google de verdade; com dois celulares ao mesmo tempo, só foi testado com um Drive de
   mentira.
 
+## Como sabemos que uma senha vazou
+
+- O app usa o [Have I Been Pwned](https://haveibeenpwned.com/Passwords), que reúne senhas expostas em invasões de sites. Ele
+  calcula o SHA-1 da senha e envia **só os 5 primeiros dos 40 caracteres**. O serviço devolve todos os códigos que começam igual, e
+  a comparação é feita no celular. A senha, o site e o usuário não saem do aparelho. O serviço vê o seu IP, como qualquer site.
+- O número conta todo mundo que usou a senha: não quer dizer que a sua conta foi invadida.
+- Com o cofre aberto, confere as senhas novas e as que não são conferidas há uma semana. No preenchimento automático, confere a do
+  site, esperando no máximo 2 segundos, e as que faltarem em segundo plano. Nesse caso o cofre só fecha quando a checagem acaba.
+- Senhas repetidas e fracas são achadas no próprio aparelho, sem internet. A força é medida pelo
+  [zxcvbn](https://github.com/nulab/zxcvbn4j), que conhece palavras comuns sobretudo em inglês: uma senha fraca em português pode passar.
+
 ## Compilar
 
 Precisa do JDK 17 ou mais novo e do Android SDK.
@@ -125,5 +137,6 @@ O código é [MIT](LICENSE). Os componentes de terceiros mantêm as deles:
 | [Tink](https://github.com/tink-crypto/tink-java), do Google | Apache 2.0 |
 | [Bouncy Castle](https://www.bouncycastle.org) | MIT |
 | [Listas de palavras do BIP-39](https://github.com/bitcoin/bips/tree/master/bip-0039) (`assets/bip39`) | MIT |
+| [zxcvbn4j](https://github.com/nulab/zxcvbn4j), da Nulab | MIT |
 | Google Play Services (só para autorizar o Drive) | [Termos do Android SDK](https://developer.android.com/studio/terms) |
 | [Ícones Tabler](https://github.com/tabler/tabler-icons) | MIT |

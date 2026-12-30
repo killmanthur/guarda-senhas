@@ -1,17 +1,18 @@
 package br.app.guardasenhas.ui
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
@@ -23,6 +24,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -92,14 +94,26 @@ fun Muted(text: String, modifier: Modifier = Modifier) = Text(
 )
 
 @Composable
-fun Warning(text: String) = Surface(
-    Modifier.fillMaxWidth(),
-    color = MaterialTheme.colorScheme.tertiaryContainer,
-    contentColor = MaterialTheme.colorScheme.onTertiaryContainer,
-    shape = MaterialTheme.shapes.small,
+fun Warning(text: String, onClick: (() -> Unit)? = null) = Note(
+    text, R.drawable.ic_warning,
+    MaterialTheme.colorScheme.tertiaryContainer, MaterialTheme.colorScheme.onTertiaryContainer, onClick,
+)
+
+/** Um conselho, sem o alarme do [Warning]. */
+@Composable
+fun Hint(text: String, onClick: (() -> Unit)? = null) = Note(
+    text, R.drawable.ic_health,
+    MaterialTheme.colorScheme.surfaceContainerHigh, MaterialTheme.colorScheme.onSurfaceVariant, onClick,
+)
+
+@Composable
+private fun Note(text: String, icon: Int, background: Color, content: Color, onClick: (() -> Unit)?) = Surface(
+    Modifier.fillMaxWidth().clip(MaterialTheme.shapes.small)
+        .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier),
+    color = background, contentColor = content, shape = MaterialTheme.shapes.small,
 ) {
     Row(Modifier.padding(12.dp), Arrangement.spacedBy(12.dp)) {
-        Icon(painterResource(R.drawable.ic_warning), null, Modifier.size(20.dp))
+        Icon(painterResource(icon), null, Modifier.size(20.dp))
         Text(text, style = MaterialTheme.typography.bodyMedium)
     }
 }

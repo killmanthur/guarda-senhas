@@ -41,6 +41,7 @@ import br.app.guardasenhas.AppViewModel
 import br.app.guardasenhas.Message
 import br.app.guardasenhas.R
 import br.app.guardasenhas.Screen
+import br.app.guardasenhas.leaks.LeakScan
 
 @Composable
 fun App(model: AppViewModel, onLeave: () -> Unit = {}) {
@@ -49,6 +50,8 @@ fun App(model: AppViewModel, onLeave: () -> Unit = {}) {
     val entries by model.entries.collectAsStateWithLifecycle()
     val busy by model.busy.collectAsStateWithLifecycle()
     val sync by model.sync.collectAsStateWithLifecycle()
+    val health by model.health.collectAsStateWithLifecycle()
+    val scan by LeakScan.state.collectAsStateWithLifecycle()
     val consent by model.consent.collectAsStateWithLifecycle()
     val activity = checkNotNull(LocalActivity.current)
 
@@ -64,7 +67,7 @@ fun App(model: AppViewModel, onLeave: () -> Unit = {}) {
 
     val canGoBack = when (screen) {
         is Screen.NewPassword, is Screen.ShowWords, is Screen.ConfirmWords, is Screen.EnterPassword, is Screen.EnterWords,
-        is Screen.Restore, is Screen.DeleteFromDrive, Screen.ChangePassword,
+        is Screen.Restore, is Screen.DeleteFromDrive, Screen.ChangePassword, is Screen.Check,
         is Screen.Details, is Screen.Edit, Screen.Settings, is Screen.ImportPreview, is Screen.FileLeft -> true
         else -> false
     }
@@ -103,12 +106,15 @@ fun App(model: AppViewModel, onLeave: () -> Unit = {}) {
                 model.unlockWithWords(activity, it, current.remote)
             }
             Screen.Entries -> EntriesScreen(
-                entries, message, sync.state?.deletedElsewhere == true, list,
-                { model.lock() }, { model.openEditor(null) }, { model.openDetails(it.id) }, model::openSettings,
+                entries, message, sync.state?.deletedElsewhere == true, health, list,
+                { model.lock() }, { model.openEditor(null) }, { model.openDetails(it.id) }, model::openCheck, model::openSettings,
             )
             is Screen.Details -> entries?.find { it.id == current.id }?.let { entry ->
-                DetailsScreen(entry, message, model::back, { model.openEditor(entry) }, { model.delete(entry) })
+                DetailsScreen(entry, health, message, model::back, { model.openEditor(entry) }, { model.delete(entry) })
             }
+            is Screen.Check -> HealthScreen(
+                entries.orEmpty(), health, scan, model::back, model::checkAllLeaks,
+            ) { model.openDetails(it.id) }
             is Screen.Edit -> EditScreen(
                 current.entry, current.isNew, model.created, message, back, model::keepDraft, model::save,
             )
@@ -118,6 +124,7 @@ fun App(model: AppViewModel, onLeave: () -> Unit = {}) {
             Screen.Settings -> SettingsScreen(
                 message, model::back, model::readImport, { then -> model.approveExport(activity, then) }, model::export,
             ) {
+                HealthSection(model::openCheck)
                 ChangePasswordSection(model.hasPassword, model::openChangePassword)
                 SyncSection(sync, model::turnOnSync, model::turnOffSync, model::openDeleteFromDrive)
             }
@@ -162,7 +169,7 @@ fun Page(
 }
 
 @Composable
-private fun BackButton(onBack: () -> Unit) = IconButton(onBack) {
+fun BackButton(onBack: () -> Unit) = IconButton(onBack) {
     Icon(painterResource(R.drawable.ic_back), stringResource(R.string.back))
 }
 

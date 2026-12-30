@@ -31,6 +31,15 @@ import br.app.guardasenhas.crypto.VaultCrypto
 import br.app.guardasenhas.crypto.WordList
 import br.app.guardasenhas.csv.ChromeCsv
 import br.app.guardasenhas.csv.ImportPlan
+import br.app.guardasenhas.leaks.Health
+import br.app.guardasenhas.leaks.LeakScan
+import br.app.guardasenhas.leaks.LeakScanJob
+import br.app.guardasenhas.leaks.Strength
+import br.app.guardasenhas.leaks.dueForCheck
+import br.app.guardasenhas.leaks.hashesOf
+import br.app.guardasenhas.leaks.healthOf
+import br.app.guardasenhas.leaks.isFresh
+import br.app.guardasenhas.leaks.leakHash
 import br.app.guardasenhas.sync.Drive
 import br.app.guardasenhas.sync.DriveException
 import br.app.guardasenhas.sync.GoogleAccess
@@ -51,8 +60,11 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -101,6 +113,9 @@ sealed interface Screen {
     /** Escolher a senha para outro app. [matching] são as que parecem ser dele. */
     class Pick(val requester: Requester, val matching: List<Entry>) : Screen
     data object Settings : Screen
+
+    /** Senhas vazadas, repetidas e fracas. [from]: a tela para onde voltar. */
+    class Check(val from: Screen) : Screen
 
     /** Trocar a senha mestra, ou criar uma se o cofre só tem palavras. */
     data object ChangePassword : Screen
@@ -154,6 +169,11 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     /** A senha escolhida ou guardada para [request]. */
     val outcome = _outcome.asStateFlow()
 
+    private val strength = Strength()
+
+    private val _health = MutableStateFlow(Health())
+    val health = _health.asStateFlow()
+
     private val google = GoogleAccess(app)
 
     private val _sync = MutableStateFlow(SyncView())
@@ -186,6 +206,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     /** O que está digitado na edição. Fica na memória se o cofre trancar no meio, para nada se perder. */
     private var draft: Screen.Edit? = null
+
+    /** De onde a pessoa abriu os detalhes de uma senha: a lista ou a tela de senhas com problema. */
+    private var home: Screen = Screen.Entries
 
     /** Para onde voltar depois de abrir um cofre que trancou sozinho. */
     private var resume: Screen? = null
@@ -419,8 +442,12 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             }
             syncAgain = false
             syncJob?.cancelAndJoin()
+            LeakScan.stop()
             entriesJob?.cancel()
             _entries.value = null
+            _health.value = Health()
+            strength.forget()
+            home = Screen.Entries
             _sync.value = SyncView()
             withContext(NonCancellable + Dispatchers.IO) {
                 database = null
@@ -463,7 +490,11 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         entriesJob?.cancel()
         entriesJob = viewModelScope.launch {
             launch { opened.entries().syncStates().collect { state -> _sync.update { it.copy(state = state) } } }
-            opened.entries().all().collect { _entries.value = it }
+            if (request == null) launch { watchHealth(opened) }
+            opened.entries().all().collect {
+                _entries.value = it
+                if (request == null) checkLeaks(opened, it)
+            }
         }
         startSync()
         when (val request = request) {
@@ -474,7 +505,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             is AutofillRequest.Fill -> if (request.create) createForRequest() else {
                 val matching = matching(opened, request.requester)
                 // Uma só, e certa: a digital já foi a confirmação.
-                if (matching.size == 1) _outcome.value = matching.single()
+                if (matching.size == 1) fill(opened, matching.single())
                 else go(Screen.Pick(request.requester, matching))
             }
             is AutofillRequest.Save -> {
@@ -514,7 +545,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     fun pick(entry: Entry) = run(R.string.open_failed) {
         linkToApp(entry)
-        _outcome.value = entry
+        fill(checkNotNull(database), entry)
     }
 
     /**
@@ -535,15 +566,62 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             linkToApp(entry)
             _outcome.value = entry
         } else {
-            go(Screen.Entries)
+            go(home)
             startSync()
         }
     }
 
     fun delete(entry: Entry) = run(R.string.save_failed) {
         checkNotNull(database).entries().delete(entry)
-        go(Screen.Entries)
+        go(home)
         startSync()
+    }
+
+    // --- Senhas vazadas, repetidas e fracas ---
+
+    private suspend fun watchHealth(opened: VaultDatabase) =
+        combine(opened.entries().all(), opened.entries().leaks(), ::Pair).collectLatest { (entries, leaks) ->
+            _health.value = withContext(Dispatchers.Default) {
+                healthOf(entries, leaks) {
+                    ensureActive()
+                    strength.isWeak(it)
+                }
+            }
+        }
+
+    /** Só as novas e as que não são conferidas há uma semana. */
+    private suspend fun checkLeaks(opened: VaultDatabase, entries: List<Entry>) {
+        val leaks = opened.entries().leaks().first()
+        LeakScan.start(withContext(Dispatchers.Default) { dueForCheck(entries, leaks, System.currentTimeMillis()) })
+    }
+
+    fun checkAllLeaks() = LeakScan.start(hashesOf(_entries.value.orEmpty()))
+
+    /** Devolve a senha ao outro app e avisa se ela vazou. As que faltam conferir ficam para o segundo plano. */
+    private suspend fun fill(opened: VaultDatabase, entry: Entry) {
+        val dao = opened.entries()
+        val hash = leakHash(entry.password)
+        val known = dao.leaks().first().find { it.hash == hash }
+        val leak = when {
+            entry.password.isEmpty() -> null
+            // Uma senha que vazou continua vazada.
+            known != null && (known.count > 0 || known.isFresh(System.currentTimeMillis())) -> known
+            else -> try {
+                // Sem internet, ou com ela lenta, a pessoa não pode ficar esperando para entrar.
+                withTimeoutOrNull(FILL_WAIT_MILLIS) { LeakScan.check(hash) }?.also { dao.saveLeak(it) }
+            } catch (e: Exception) {
+                if (e is CancellationException) throw e
+                null
+            } ?: known
+        }
+        if (leak != null && leak.count > 0) {
+            val app = getApplication<Application>()
+            val text = app.resources.getQuantityString(R.plurals.leaked_filled, leak.count, leak.count)
+            Toast.makeText(app, text, Toast.LENGTH_LONG).show()
+        }
+        checkLeaks(opened, dao.list())
+        if (LeakScan.state.value.running) LeakScanJob.keepAlive(getApplication())
+        _outcome.value = entry
     }
 
     // --- Importar e exportar ---
@@ -859,8 +937,16 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun openChangePassword() = go(Screen.ChangePassword)
     fun openDeleteFromDrive() = go(Screen.DeleteFromDrive())
 
-    fun openDetails(id: String) = go(Screen.Details(id))
-    fun openEditor(entry: Entry?) = go(Screen.Edit(entry))
+    fun openCheck() = go(Screen.Check(from = _screen.value))
+
+    fun openDetails(id: String) {
+        home = _screen.value
+        go(Screen.Details(id))
+    }
+    fun openEditor(entry: Entry?) {
+        if (entry == null) home = Screen.Entries
+        go(Screen.Edit(entry))
+    }
 
     /** A cada mudança na edição. Vale como toque: digitar no teclado não conta como mexer na nossa tela. */
     fun keepDraft(entry: Entry, isNew: Boolean) {
@@ -881,7 +967,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             is Screen.EnterWords -> leaveEntry(current.remote)
             is Screen.EnterPassword -> leaveEntry(current.remote)
             is Screen.Restore -> go(Screen.Welcome)
-            is Screen.Details -> go(Screen.Entries)
+            is Screen.Details -> go(home)
+            is Screen.Check -> go(current.from)
             is Screen.Edit -> {
                 draft = null
                 go(if (current.isNew || current.entry == null) Screen.Entries else Screen.Details(current.entry.id))
@@ -915,11 +1002,14 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     override fun onCleared() {
         getApplication<Application>().unregisterReceiver(screenOff)
         forgetNewSecrets()
+        // Depois de preencher, a checagem continua e fecha o cofre quando acabar.
+        if (request == null) LeakScan.stop()
         if (database != null) Vault.close()
     }
 
     private companion object {
         const val IDLE_MILLIS = 2 * 60 * 1000L
+        const val FILL_WAIT_MILLIS = 2_000L
         const val MAX_IMPORT_BYTES = 10 * 1024 * 1024
     }
 }

@@ -5,6 +5,7 @@ import androidx.test.platform.app.InstrumentationRegistry
 import br.app.guardasenhas.crypto.VaultCrypto
 import br.app.guardasenhas.vault.AppLink
 import br.app.guardasenhas.vault.Entry
+import br.app.guardasenhas.vault.Leak
 import br.app.guardasenhas.vault.VaultDatabase
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -82,6 +83,19 @@ class VaultDatabaseTest {
             assertEquals(listOf(link), entries().links())
             entries().delete(entry)
             assertEquals(emptyList<AppLink>(), entries().links())
+            close()
+        }
+    }
+
+    @Test
+    fun forgetsLeaksOfPasswordsThatNoLongerExist() = runBlocking {
+        open(key).run {
+            val fresh = Leak("A", 3, 10_000)
+            entries().saveLeak(Leak("A", 0, 1))
+            entries().saveLeak(fresh)
+            entries().saveLeak(Leak("B", 5, 9_999))
+            entries().forgetOldLeaks(before = 10_000)
+            assertEquals(listOf(fresh), entries().leaks().first())
             close()
         }
     }

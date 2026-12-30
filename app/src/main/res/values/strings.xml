@@ -155,4 +155,42 @@
     <string name="delete">Delete</string>
     <string name="delete_title">Delete “%1$s”?</string>
     <string name="delete_body">This cannot be undone.</string>
+    <string name="health_title">Password check</string>
+    <string name="health_body">See which passwords leaked, are repeated or are easy to guess.</string>
+    <string name="health_open">Check passwords</string>
+    <string name="health_clean">No leaked, repeated or weak passwords.</string>
+    <string name="check_running">Checking for leaks…</string>
+    <string name="check_never">Some passwords have not been checked for leaks yet.</string>
+    <string name="check_last">Checked for leaks on %1$s</string>
+    <string name="check_now">Check now</string>
+    <string name="check_failed">Could not finish the check. Look at your internet connection and try again.</string>
+    <string name="leaked_title">Leaked (%1$d)</string>
+    <string name="leaked_body">Change these first. Anyone attacking accounts tries leaked passwords before any other.</string>
+    <string name="leaked_advice">Change it on the site, then here.</string>
+    <string name="reused_title">Repeated (%1$d)</string>
+    <string name="reused_body">If one of these sites leaks, the password opens the others too.</string>
+    <string name="same_password">Same password as: %1$s</string>
+    <string name="weak_title">Weak (%1$d)</string>
+    <string name="weak_body">Short or common, so easy to guess. This is measured on the phone, without the internet.</string>
+    <string name="weak_note">Weak password: easy to guess.</string>
+    <string name="how_title">How we know</string>
+    <string name="how_body">Have I Been Pwned collects passwords exposed when sites were hacked. The app turns your password into a 40-character code and sends only the first 5 characters. The service returns every leaked code that starts the same way, and the comparison happens here on the phone.\n\nYour password, the site and the username never leave the phone. The number counts everyone who used that password: it does not mean your account was hacked, but the password is on the lists attackers try.</string>
+    <plurals name="leaked_count">
+        <item quantity="one">%d leaked password</item>
+        <item quantity="other">%d leaked passwords</item>
+    </plurals>
+    <plurals name="risky_count">
+        <item quantity="one">%d weak or repeated password</item>
+        <item quantity="other">%d weak or repeated passwords</item>
+    </plurals>
+    <plurals name="leaked_times">
+        <item quantity="one">Found %,d time in leaks</item>
+        <item quantity="other">Found %,d times in leaks</item>
+    </plurals>
+    <plurals name="leaked_filled">
+        <item quantity="one">This password was found %,d time in leaks. Change it soon.</item>
+        <item quantity="other">This password was found %,d times in leaks. Change it soon.</item>
+    </plurals>
+    <string name="open_site">Open in browser</string>
+    <string name="no_browser">No browser found.</string>
 </resources>
