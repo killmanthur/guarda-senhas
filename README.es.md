@@ -32,10 +32,7 @@
   Puedes ignorar las que no importan, como las de apps en prueba, varias a la vez.
 - Abrir el sitio de una contraseña directo en el navegador.
 - Importar el CSV de contraseñas de Chrome y exportar en el mismo formato. Exportar pide la huella.
-
-## Próximos pasos
-
-- [ ] Extensión de Chrome vinculada por código QR y aprobada en el teléfono
+- Usar tus contraseñas en Chrome en el PC con la [extensión](#cómo-funciona-la-extensión-de-chrome), aprobada en el teléfono.
 
 Los códigos 2FA quedan fuera a propósito: junto a las contraseñas dejarían de ser un segundo factor.
 
@@ -84,6 +81,24 @@ El **CSV no tiene ninguna protección**: quien abra el archivo ve todas las cont
 - Borrar del Drive pide la huella y escribir "eliminar". Los demás teléfonos lo notan, dejan de sincronizar y conservan las suyas.
 - Ya funcionó en un teléfono con una cuenta real de Google; con dos teléfonos a la vez solo se probó con un Drive simulado.
 
+## Cómo funciona la extensión de Chrome
+
+- El PC y el teléfono intercambian archivos cifrados en la misma carpeta oculta de Drive. No hay ningún servidor nuestro, y por eso
+  tampoco hay notificaciones: para aprobar algo, abres la app en el teléfono.
+- **Conectar:** el teléfono lee un código QR en el PC, escribes en el teléfono el número de 3 dígitos que muestra el PC y usas la
+  huella. El código QR lleva un secreto que nunca pasa por Drive.
+- **La clave maestra no llega al PC.** Recibe una copia de la bóveda cifrada solo para él, con claves acordadas por ECDH (P-256),
+  HKDF-SHA256 y AES-GCM: Tink en el teléfono y Web Crypto en la extensión.
+- El PC es confiable durante **15 días**. Después, la extensión borra las claves y la copia, y abrir de nuevo pide el número y la
+  huella. Puedes desconectarlo antes desde cualquiera de los dos lados.
+- **Crear, cambiar o eliminar** una contraseña en el PC solo tiene efecto con tu OK en el teléfono.
+- **Rellenar** ocurre cuando haces clic: la extensión no lee las páginas por su cuenta. Solo en https o en un sitio que corre en el PC.
+
+**Límites:** durante los 15 días, quien use tu perfil de Chrome, o un programa malicioso en el PC, puede ver las contraseñas. Si
+desconectas un PC en el que ya no confías, cámbialas. El acceso a Google dado a Chrome también alcanza la bóveda cifrada de Drive. La
+contraseña copiada en la extensión no se borra sola. No rellena formularios dentro de marcos de otros sitios y todavía no ofrece
+guardar una contraseña escrita en una página.
+
 ## Cómo sabemos que una contraseña se filtró
 
 - La app usa [Have I Been Pwned](https://haveibeenpwned.com/Passwords), que reúne contraseñas expuestas cuando se hackearon sitios.
@@ -115,4 +130,4 @@ en el código. Para usar tu propia clave de firma, guárdala como `app/debug.key
 
 ## Licencia
 
-[MIT](LICENSE). Los componentes de terceros mantienen las suyas: Google Play Services (términos del Android SDK, solo para autorizar Drive), SQLCipher (BSD de 3 cláusulas), Tink (Apache 2.0), Bouncy Castle (MIT), listas BIP-39 (MIT), [zxcvbn4j](https://github.com/nulab/zxcvbn4j) (MIT), [iconos Tabler](https://github.com/tabler/tabler-icons) (MIT).
+[MIT](LICENSE). Los componentes de terceros mantienen las suyas: Google Play Services (términos del Android SDK, solo para autorizar Drive), SQLCipher (BSD de 3 cláusulas), Tink (Apache 2.0), Bouncy Castle (MIT), listas BIP-39 (MIT), [zxcvbn4j](https://github.com/nulab/zxcvbn4j) (MIT), [ZXing Android Embedded](https://github.com/journeyapps/zxing-android-embedded) (Apache 2.0), [qrcode-generator](https://github.com/kazuhikoarase/qrcode-generator) (MIT), [iconos Tabler](https://github.com/tabler/tabler-icons) (MIT).

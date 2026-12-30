@@ -11,6 +11,7 @@ sqlcipher = "4.22.0"
 tink = "1.24.0"
 bouncycastle = "1.87"
 playServicesAuth = "22.0.0"
+zxingAndroid = "4.3.0"
 zxcvbn = "1.9.0"
 junit = "4.13.2"
 json = "20250517"
@@ -30,6 +31,7 @@ sqlcipher-android = { group = "net.zetetic", name = "sqlcipher-android", version
 tink-android = { group = "com.google.crypto.tink", name = "tink-android", version.ref = "tink" }
 bouncycastle = { group = "org.bouncycastle", name = "bcprov-jdk18on", version.ref = "bouncycastle" }
 play-services-auth = { group = "com.google.android.gms", name = "play-services-auth", version.ref = "playServicesAuth" }
+zxing-android = { group = "com.journeyapps", name = "zxing-android-embedded", version.ref = "zxingAndroid" }
 zxcvbn = { group = "com.nulab-inc", name = "zxcvbn", version.ref = "zxcvbn" }
 
 junit = { group = "junit", name = "junit", version.ref = "junit" }

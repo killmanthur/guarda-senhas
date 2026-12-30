@@ -32,10 +32,7 @@
   the ones that do not matter, such as test apps, several at once.
 - Open a password's site straight in the browser.
 - Import Chrome's password CSV, and export in the same format. Exporting asks for your fingerprint.
-
-## Next steps
-
-- [ ] Chrome extension paired by QR code and approved on the phone
+- Use your passwords in Chrome on a PC with the [extension](#how-the-chrome-extension-works), approved on the phone.
 
 2FA codes are left out on purpose: stored next to the passwords, they would no longer be a second factor.
 
@@ -84,6 +81,24 @@ The **CSV has no protection at all**: anyone who opens the file sees every passw
 - Deleting from Drive asks for your fingerprint and for typing "delete". Other phones notice, stop syncing and keep their passwords.
 - It has worked on a phone with a real Google account; two phones at the same time were only tested with a fake Drive.
 
+## How the Chrome extension works
+
+- The PC and the phone exchange encrypted files in the same hidden Drive folder. There is no server of ours, and so no notification
+  either: to approve something, you open the app on the phone.
+- **Connecting:** the phone reads a QR code on the PC, you type on the phone the 3-digit number shown on the PC, and use your
+  fingerprint. The QR code carries a secret that never goes through Drive.
+- **The master key never reaches the PC.** It gets a copy of the vault encrypted only for it, with keys agreed through ECDH (P-256),
+  HKDF-SHA256 and AES-GCM: Tink on the phone, Web Crypto in the extension.
+- The PC is trusted for **15 days**. Then the extension erases the keys and the copy, and opening again takes the number and the
+  fingerprint. You can disconnect sooner from either side.
+- **Adding, changing or deleting** a password on the PC only takes effect after your OK on the phone.
+- **Filling in** happens when you click: the extension does not read pages on its own. Only on https, or on a site running on the PC.
+
+**Limits:** during the 15 days, anyone using your Chrome profile, or malware on the PC, can see the passwords. When you disconnect a
+PC you no longer trust, change them. The Google access given to Chrome also reaches the encrypted vault in Drive. A password copied in
+the extension is not cleared by itself. Logins inside frames from other sites are not filled in, and the extension does not offer to
+save a password typed on a page yet.
+
 ## How we know a password leaked
 
 - The app uses [Have I Been Pwned](https://haveibeenpwned.com/Passwords), which collects passwords exposed when sites were hacked.
@@ -115,4 +130,4 @@ Found a problem? Open an issue. For a security flaw, use the repository's **Secu
 
 ## License
 
-[MIT](LICENSE). Third-party components keep their own: Google Play Services (Android SDK terms, only to authorize Drive), SQLCipher (3-clause BSD), Tink (Apache 2.0), Bouncy Castle (MIT), BIP-39 word lists (MIT), [zxcvbn4j](https://github.com/nulab/zxcvbn4j) (MIT), [Tabler icons](https://github.com/tabler/tabler-icons) (MIT).
+[MIT](LICENSE). Third-party components keep their own: Google Play Services (Android SDK terms, only to authorize Drive), SQLCipher (3-clause BSD), Tink (Apache 2.0), Bouncy Castle (MIT), BIP-39 word lists (MIT), [zxcvbn4j](https://github.com/nulab/zxcvbn4j) (MIT), [ZXing Android Embedded](https://github.com/journeyapps/zxing-android-embedded) (Apache 2.0), [qrcode-generator](https://github.com/kazuhikoarase/qrcode-generator) (MIT), [Tabler icons](https://github.com/tabler/tabler-icons) (MIT).

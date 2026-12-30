@@ -42,6 +42,7 @@ import br.app.guardasenhas.Message
 import br.app.guardasenhas.R
 import br.app.guardasenhas.Screen
 import br.app.guardasenhas.leaks.LeakScan
+import br.app.guardasenhas.pc.PcRequest
 
 @Composable
 fun App(model: AppViewModel, onLeave: () -> Unit = {}) {
@@ -50,6 +51,7 @@ fun App(model: AppViewModel, onLeave: () -> Unit = {}) {
     val entries by model.entries.collectAsStateWithLifecycle()
     val busy by model.busy.collectAsStateWithLifecycle()
     val sync by model.sync.collectAsStateWithLifecycle()
+    val pcs by model.pcs.collectAsStateWithLifecycle()
     val health by model.health.collectAsStateWithLifecycle()
     val scan by LeakScan.state.collectAsStateWithLifecycle()
     val consent by model.consent.collectAsStateWithLifecycle()
@@ -67,7 +69,7 @@ fun App(model: AppViewModel, onLeave: () -> Unit = {}) {
 
     val canGoBack = when (screen) {
         is Screen.NewPassword, is Screen.ShowWords, is Screen.ConfirmWords, is Screen.EnterPassword, is Screen.EnterWords,
-        is Screen.Restore, is Screen.DeleteFromDrive, Screen.ChangePassword, is Screen.Check,
+        is Screen.Restore, is Screen.DeleteFromDrive, Screen.ChangePassword, is Screen.Check, is Screen.OpenPc, is Screen.ChangeFromPc,
         is Screen.Details, is Screen.Edit, Screen.Settings, is Screen.ImportPreview, is Screen.FileLeft -> true
         else -> false
     }
@@ -133,6 +135,20 @@ fun App(model: AppViewModel, onLeave: () -> Unit = {}) {
                 HealthSection(model::openCheck)
                 ChangePasswordSection(model.hasPassword, model::openChangePassword)
                 SyncSection(sync, model::turnOnSync, model::turnOffSync, model::openDeleteFromDrive)
+                PcSection(pcs, sync.state?.enabled == true, model::readPcCode, model::removePc)
+            }
+            is Screen.OpenPc -> OpenPcScreen(
+                current.request, message, model::back, { model.approvePc(activity, current, it) }, { model.refusePc(current) },
+            )
+            is Screen.ChangeFromPc -> {
+                val id = when (val request = current.request) {
+                    is PcRequest.Save -> request.entry.id
+                    is PcRequest.Delete -> request.entryId
+                    is PcRequest.Open -> null
+                }
+                ChangeFromPcScreen(current.request, entries?.find { it.id == id }, message, model::back) {
+                    model.answerPcChange(current.request, it)
+                }
             }
             Screen.ChangePassword -> ChangePasswordScreen(model.hasWords, message, model::back) { password, again ->
                 model.changePassword(activity, password, again)

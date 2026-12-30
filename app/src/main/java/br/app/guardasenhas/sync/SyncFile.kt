@@ -57,7 +57,10 @@ class SyncCrypto(masterKey: ByteArray) {
     /** Lança GeneralSecurityException se o arquivo foi alterado ou é de outro cofre. */
     fun open(file: SyncFile): Snapshot = Snapshot.parse(aead.decrypt(file.data, context(file.keysJson)).decodeToString())
 
-    private companion object {
-        const val PREFIX = "vault-"
+    companion object {
+        private const val PREFIX = "vault-"
+
+        /** Falso para os arquivos trocados com a extensão do Chrome. */
+        fun isVault(fileName: String) = fileName.startsWith(PREFIX)
     }
 }

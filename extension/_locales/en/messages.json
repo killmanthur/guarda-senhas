@@ -1,0 +1,161 @@
+{
+  "description": {
+    "message": "Your Guarda Senhas passwords in Chrome, approved on your phone."
+  },
+  "connect": {
+    "message": "Connect to the phone"
+  },
+  "connectBody": {
+    "message": "Use the passwords from your phone in Chrome. You approve this PC on the phone."
+  },
+  "connectNeeds": {
+    "message": "First, turn on Google Drive sync in the app. Here, use the same Google account."
+  },
+  "scan": {
+    "message": "In the app, open Settings and tap “Read the PC's QR code”."
+  },
+  "typeNumber": {
+    "message": "Then type this number there:"
+  },
+  "waiting": {
+    "message": "Waiting for the phone…"
+  },
+  "newCode": {
+    "message": "New code"
+  },
+  "approve": {
+    "message": "Open Guarda Senhas on the phone and type this number:"
+  },
+  "askAgain": {
+    "message": "Ask again"
+  },
+  "connectAgain": {
+    "message": "Connect again with a QR code"
+  },
+  "refused": {
+    "message": "The request was refused on the phone."
+  },
+  "locked": {
+    "message": "The 15 days are over. To use your passwords here again, approve this PC on the phone."
+  },
+  "ask": {
+    "message": "Ask to open"
+  },
+  "vault": {
+    "message": "Vault"
+  },
+  "search": {
+    "message": "Search"
+  },
+  "thisSite": {
+    "message": "This site"
+  },
+  "all": {
+    "message": "All"
+  },
+  "nothingFound": {
+    "message": "Nothing found."
+  },
+  "empty": {
+    "message": "The vault is empty."
+  },
+  "fill": {
+    "message": "Fill in"
+  },
+  "username": {
+    "message": "Username or email"
+  },
+  "password": {
+    "message": "Password"
+  },
+  "site": {
+    "message": "Site"
+  },
+  "name": {
+    "message": "Name"
+  },
+  "notes": {
+    "message": "Notes"
+  },
+  "add": {
+    "message": "Add password"
+  },
+  "edit": {
+    "message": "Edit"
+  },
+  "delete": {
+    "message": "Delete"
+  },
+  "deleteTitle": {
+    "message": "Delete $1?"
+  },
+  "back": {
+    "message": "Back"
+  },
+  "copyPassword": {
+    "message": "Copy password"
+  },
+  "copyUsername": {
+    "message": "Copy username"
+  },
+  "passwordCopied": {
+    "message": "Password copied. It stays in the clipboard until you copy something else."
+  },
+  "usernameCopied": {
+    "message": "Username copied."
+  },
+  "showPassword": {
+    "message": "Show or hide password"
+  },
+  "needsApproval": {
+    "message": "This only takes effect after you approve it on the phone."
+  },
+  "sendToPhone": {
+    "message": "Send to the phone"
+  },
+  "changesWaiting": {
+    "message": "Open the app on the phone to approve. Changes waiting: $1"
+  },
+  "changeWaiting": {
+    "message": "A change to this password is waiting for your approval on the phone."
+  },
+  "changesRefused": {
+    "message": "Changes refused on the phone: $1"
+  },
+  "noLogin": {
+    "message": "No login fields found on this page. Copy the password instead."
+  },
+  "pageChanged": {
+    "message": "The page changed to another site. Nothing was filled in."
+  },
+  "thisPc": {
+    "message": "This PC"
+  },
+  "thisPcBody": {
+    "message": "Your passwords stay on this PC, encrypted, until that day. Anyone who uses this Chrome profile can open them. You can also disconnect it on the phone."
+  },
+  "trustedUntil": {
+    "message": "Trusted until $1"
+  },
+  "disconnect": {
+    "message": "Disconnect this PC"
+  },
+  "removed": {
+    "message": "This PC was disconnected on the phone."
+  },
+  "needsSignIn": {
+    "message": "Chrome needs access to the hidden folder in your Google Drive."
+  },
+  "signIn": {
+    "message": "Allow"
+  },
+  "driveFailed": {
+    "message": "Google Drive refused (code $1)."
+  },
+  "offline": {
+    "message": "No connection to Google Drive."
+  },
+  "failed": {
+    "message": "Something went wrong: $1"
+  }
+}

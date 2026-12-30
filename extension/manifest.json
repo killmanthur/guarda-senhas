@@ -1,0 +1,18 @@
+{
+  "manifest_version": 3,
+  "name": "Guarda Senhas",
+  "description": "__MSG_description__",
+  "version": "0.1.0",
+  "default_locale": "en",
+  "minimum_chrome_version": "120",
+  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAjvbxDAIL+YqY64P7JSqeFUOI/u1csw0POJGa+RPgmCUINTqU1M3DyNTnESseYDvIa20muRAlQpNxMGGTOZYmvgTJ8o2vtABGh4GASuys13mBYvP+OHrZAFaNICIumbVn9ZV/A9YlyUB/p+gPPAISjpelggDQr+6G47kafDts18saP9fGtlcQlxO6bKfZD+hNFKX6SDtSZdbwL6LTel6MlWmyO9TzTUObWKX9hJh96uhzDxWdrp8CFiNOuVBcyQWugOOKBwTH/IVlF1A2XNVyEowbKVRm3r2ReJ6Aco8nAFklBWrZxOPrqBcTyuT8M4lIUmiM3TaJKhyn0+yXsswdHQIDAQAB",
+  "icons": { "16": "icons/16.png", "32": "icons/32.png", "48": "icons/48.png", "128": "icons/128.png" },
+  "action": { "default_popup": "app.html", "default_title": "Guarda Senhas" },
+  "background": { "service_worker": "background.js", "type": "module" },
+  "permissions": ["activeTab", "alarms", "identity", "scripting"],
+  "host_permissions": ["https://www.googleapis.com/*"],
+  "oauth2": {
+    "client_id": "COLOQUE_AQUI_O_SEU.apps.googleusercontent.com",
+    "scopes": ["https://www.googleapis.com/auth/drive.appdata"]
+  }
+}

@@ -42,7 +42,7 @@ class VaultSync(private val drive: Folder) {
             dao.saveSyncState(state.copy(enabled = false, uploaded = false, deletedElsewhere = true))
             return SyncResult.DELETED_ELSEWHERE
         }
-        if (!state.uploaded && files.any { !crypto.isOurs(it.name) }) {
+        if (!state.uploaded && files.any { SyncCrypto.isVault(it.name) && !crypto.isOurs(it.name) }) {
             dao.saveSyncState(state.copy(enabled = false))
             return SyncResult.OTHER_VAULT
         }
@@ -87,10 +87,11 @@ class VaultSync(private val drive: Folder) {
 
     /** O cofre mexido por último, se houver algum. */
     suspend fun find(): RemoteVault? = detached {
-        val files = drive.list().sortedByDescending { it.modified }.map { SyncFile.parse(drive.read(it)) }
+        val files = drive.list().filter { SyncCrypto.isVault(it.name) }.sortedByDescending { it.modified }.map { SyncFile.parse(drive.read(it)) }
         files.firstOrNull()?.let { newest -> RemoteVault(newest.vaultId, newest.keys, files.filter { it.vaultId == newest.vaultId }) }
     }
 
+    /** Também as cópias dos PCs. */
     suspend fun deleteAll() = detached { drive.list().forEach(drive::delete) }
 
     /** Cancelar quem espera não espera a rede: trancar o cofre precisa ser imediato. */

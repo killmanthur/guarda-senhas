@@ -36,10 +36,7 @@
   as que não importam, como as de apps em teste, várias de uma vez.
 - Abrir o site de uma senha direto no navegador.
 - Importar o CSV de senhas do Chrome, e exportar no mesmo formato. Exportar pede a digital.
-
-## Próximos passos
-
-- [ ] Extensão do Chrome pareada por QR code e aprovada no celular
+- Usar as senhas no Chrome do PC com a [extensão](#como-a-extensão-do-chrome-funciona), aprovada no celular.
 
 Códigos 2FA ficam de fora de propósito: junto das senhas, deixariam de ser um segundo fator.
 
@@ -100,6 +97,25 @@ O **CSV não tem proteção nenhuma**: quem abrir o arquivo vê todas as senhas.
 - Já funcionou em um celular com uma conta do Google de verdade; com dois celulares ao mesmo tempo, só foi testado com um Drive de
   mentira.
 
+## Como a extensão do Chrome funciona
+
+- O PC e o celular conversam por arquivos cifrados na mesma pasta escondida do Drive. Não há servidor nosso no meio, e por isso
+  também não há notificação: para aprovar algo, você abre o app no celular.
+- **Conectar:** o celular lê um QR code na tela do PC, você digita no celular o número de 3 dígitos que o PC mostra e usa a digital.
+  O QR code leva um segredo que não passa pelo Drive: quem lê a pasta não consegue se passar pelo PC nem pelo celular.
+- **A chave mestra não vai para o PC.** Ele recebe uma cópia do cofre cifrada só para ele, com chaves combinadas por ECDH (P-256),
+  HKDF-SHA256 e AES-GCM: Tink no celular e Web Crypto na extensão.
+- O PC é confiável por **15 dias**. Depois, a extensão apaga as chaves e a cópia, o celular apaga o arquivo do Drive, e abrir de novo
+  pede o número e a digital. Dá para desconectar antes, pelos dois lados.
+- **Criar, mudar ou apagar** uma senha no PC só vale depois do seu OK no celular.
+- **Preencher** acontece quando você clica: a extensão não fica lendo as páginas. A senha é oferecida no endereço salvo e nos
+  subdomínios dele, só em https ou em um site rodando no próprio PC.
+
+**Limites:** durante os 15 dias, quem usar o seu perfil do Chrome, ou um programa malicioso no PC, consegue ver as senhas, e o que já
+foi visto não dá para desver: ao desconectar um PC em que você não confia mais, troque as senhas. O acesso ao Google dado ao Chrome
+também alcança o cofre cifrado do Drive, como descrito acima. A senha copiada na extensão não some sozinha. A extensão não preenche
+logins dentro de quadros de outros sites (iframes) e ainda não oferece guardar uma senha digitada em uma página.
+
 ## Como sabemos que uma senha vazou
 
 - O app usa o [Have I Been Pwned](https://haveibeenpwned.com/Passwords), que reúne senhas expostas em invasões de sites. Ele
@@ -126,6 +142,15 @@ crie um projeto, ative a *Google Drive API*, configure a tela de consentimento c
 OAuth do tipo Android, com o pacote `br.app.guardasenhas` e o SHA-1 da sua chave (`./gradlew signingReport`). Nada disso entra no
 código. Para usar uma chave de assinatura sua, salve-a como `app/debug.keystore`; o git a ignora.
 
+### Extensão do Chrome
+
+É JavaScript puro, em [`extension`](extension), sem etapa de compilação. Os testes rodam com `node --test`, dentro da pasta.
+
+1. No mesmo projeto do Google Cloud, crie um ID de cliente OAuth do tipo **Extensão do Chrome**, com o ID do item
+   `hhcgikoeboneofgbaenllkaephgfjpnk`.
+2. Em uma cópia da pasta, ponha esse ID de cliente no `client_id` do `manifest.json`.
+3. Em `chrome://extensions`, ative o *Modo do desenvolvedor* e use *Carregar sem compactação* para escolher a pasta.
+
 Achou um problema? Abra uma issue. Se for uma falha de segurança, use a aba **Security** do repositório para avisar em particular.
 
 ## Licença
@@ -139,5 +164,7 @@ O código é [MIT](LICENSE). Os componentes de terceiros mantêm as deles:
 | [Bouncy Castle](https://www.bouncycastle.org) | MIT |
 | [Listas de palavras do BIP-39](https://github.com/bitcoin/bips/tree/master/bip-0039) (`assets/bip39`) | MIT |
 | [zxcvbn4j](https://github.com/nulab/zxcvbn4j), da Nulab | MIT |
+| [ZXing Android Embedded](https://github.com/journeyapps/zxing-android-embedded), da JourneyApps, e [ZXing](https://github.com/zxing/zxing) | Apache 2.0 |
+| [qrcode-generator](https://github.com/kazuhikoarase/qrcode-generator), de Kazuhiko Arase (`extension/lib/qrcode.mjs`) | MIT |
 | Google Play Services (só para autorizar o Drive) | [Termos do Android SDK](https://developer.android.com/studio/terms) |
 | [Ícones Tabler](https://github.com/tabler/tabler-icons) | MIT |

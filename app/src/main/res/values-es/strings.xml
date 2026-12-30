@@ -205,4 +205,27 @@
     <string name="ignored_title">Ignoradas (%1$d)</string>
     <string name="ignored_body">Sin avisos hasta que cambie la contraseña. Vale solo para este teléfono.</string>
     <string name="ignored_note">Estás ignorando los avisos de esta contraseña.</string>
+    <string name="pc_title">Chrome en el PC</string>
+    <string name="pc_body">Usa tus contraseñas en Chrome con nuestra extensión. Apruebas cada PC desde aquí y queda como confiable durante %1$d días. La clave maestra nunca sale del teléfono.</string>
+    <string name="pc_connect">Leer el código QR del PC</string>
+    <string name="pc_needs_sync">Activa antes la sincronización con Google Drive: el teléfono y el PC se comunican por ella.</string>
+    <string name="pc_until">Confiable hasta el %1$s</string>
+    <string name="pc_expired">Bloqueado hasta que lo apruebes de nuevo</string>
+    <string name="pc_remove">Desconectar</string>
+    <string name="pc_remove_title">¿Desconectar %1$s?</string>
+    <string name="pc_remove_body">Pierde el acceso la próxima vez que la extensión se conecte. Si ya no confías en ese PC, cambia también las contraseñas que podía ver.</string>
+    <string name="pc_scan_hint">Apunta la cámara al código QR del PC</string>
+    <string name="pc_scan_wrong">Este código QR no es de la extensión de Guarda Senhas.</string>
+    <string name="pc_open_title">%1$s quiere abrir la bóveda</string>
+    <string name="pc_open_body">Escribe el número que aparece en el PC</string>
+    <string name="pc_open_trust">PC confiable durante %1$d días</string>
+    <string name="pc_approve">Aprobar</string>
+    <string name="pc_refuse">Rechazar</string>
+    <string name="pc_wrong_number">Ese no es el número del PC. Si no lo pediste tú, recházalo.</string>
+    <string name="pc_too_many">Tres números incorrectos: la solicitud fue rechazada. Empieza de nuevo en el PC.</string>
+    <string name="pc_wants_add">%1$s quiere crear una contraseña</string>
+    <string name="pc_wants_edit">%1$s quiere cambiar una contraseña</string>
+    <string name="pc_wants_delete">%1$s quiere eliminar una contraseña</string>
+    <string name="pc_new_password">Contraseña nueva</string>
+    <string name="pc_already_deleted">Esta contraseña ya no existe en el teléfono.</string>
 </resources>
