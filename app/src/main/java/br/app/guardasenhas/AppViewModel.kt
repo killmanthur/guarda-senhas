@@ -9,6 +9,7 @@ import androidx.lifecycle.viewModelScope
 import br.app.guardasenhas.crypto.BiometricKey
 import br.app.guardasenhas.crypto.Bip39
 import br.app.guardasenhas.crypto.DecodedWords
+import br.app.guardasenhas.crypto.MasterPassword
 import br.app.guardasenhas.crypto.WordList
 import br.app.guardasenhas.vault.Entry
 import br.app.guardasenhas.vault.Vault
@@ -28,12 +29,22 @@ sealed interface Screen {
     data object Loading : Screen
     data object Damaged : Screen
     data object Welcome : Screen
+
+    /** [wordCount] nulo para um cofre só com senha mestra. */
+    class NewPassword(val wordCount: Int?) : Screen
     class ShowWords(val words: List<String>) : Screen
 
     /** Posições a conferir, contando do zero. */
     class ConfirmWords(val words: List<String>, val positions: List<Int>) : Screen
+
     /** [askNow]: já abre o pedido de digital. Falso para quem acabou de trancar ou voltar. */
-    class Locked(val fingerprintWorks: Boolean, val askNow: Boolean) : Screen
+    class Locked(
+        val fingerprintWorks: Boolean,
+        val hasPassword: Boolean,
+        val hasWords: Boolean,
+        val askNow: Boolean,
+    ) : Screen
+    data object EnterPassword : Screen
     data object EnterWords : Screen
     data object Entries : Screen
     class Details(val id: String) : Screen
@@ -57,6 +68,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     private val _message = MutableStateFlow<Message?>(null)
     val message = _message.asStateFlow()
 
+    private val _busy = MutableStateFlow(false)
+    val busy = _busy.asStateFlow()
+
     /** Nulo enquanto o banco ainda não respondeu. */
     private val _entries = MutableStateFlow<List<Entry>?>(null)
     val entries = _entries.asStateFlow()
@@ -64,6 +78,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     private var database: VaultDatabase? = null
     private var entriesJob: Job? = null
     private var newEntropy: ByteArray? = null
+    private var newPassword: String? = null
     private var work: Job? = null
 
     init {
@@ -75,10 +90,13 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             when (vault.status()) {
                 Vault.Status.NONE -> Screen.Welcome
                 Vault.Status.DAMAGED -> Screen.Damaged
-                Vault.Status.READY -> Screen.Locked(vault.biometricIv() != null, askNow)
+                Vault.Status.READY -> lockedScreen(vault.biometricIv() != null, askNow)
             }
         },
     )
+
+    private fun lockedScreen(fingerprintWorks: Boolean, askNow: Boolean) =
+        Screen.Locked(fingerprintWorks, vault.hasPassword(), vault.hasRecovery(), askNow)
 
     private fun go(screen: Screen) {
         _message.value = null
@@ -103,21 +121,36 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     // --- Criar o cofre ---
 
-    fun startCreation(activity: Activity, wordCount: Int) = run(R.string.create_failed) {
+    /** Pelo menos uma das duas: senha mestra ou [wordCount] palavras. */
+    fun startCreation(activity: Activity, withPassword: Boolean, wordCount: Int?) = run(R.string.create_failed) {
         when (fingerprintSupport(activity)) {
             FingerprintSupport.NONE_ENROLLED -> _message.value = Message.NoFingerprintEnrolled
             FingerprintSupport.UNAVAILABLE -> _message.value = Message.Resource(R.string.bio_unavailable)
-            FingerprintSupport.READY -> {
-                val entropy = Bip39.newEntropy(wordCount)
-                newEntropy = entropy
-                val list = when (activity.resources.configuration.locales[0].language) {
-                    "pt" -> "portuguese"
-                    "es" -> "spanish"
-                    else -> "english"
-                }
-                go(Screen.ShowWords(withContext(Dispatchers.IO) { Bip39.encode(entropy, wordList(list)) }))
-            }
+            FingerprintSupport.READY ->
+                if (withPassword) go(Screen.NewPassword(wordCount)) else showNewWords(activity, checkNotNull(wordCount))
         }
+    }
+
+    fun choosePassword(activity: Activity, screen: Screen.NewPassword, password: String, repeated: String) {
+        if (password.length < MasterPassword.MIN_LENGTH) {
+            return say(R.string.password_too_short, MasterPassword.MIN_LENGTH)
+        }
+        if (password != repeated) return say(R.string.password_mismatch)
+        run(R.string.create_failed) {
+            newPassword = password
+            if (screen.wordCount != null) showNewWords(activity, screen.wordCount) else createVault(activity)
+        }
+    }
+
+    private suspend fun showNewWords(activity: Activity, wordCount: Int) {
+        val entropy = Bip39.newEntropy(wordCount)
+        newEntropy = entropy
+        val list = when (activity.resources.configuration.locales[0].language) {
+            "pt" -> "portuguese"
+            "es" -> "spanish"
+            else -> "english"
+        }
+        go(Screen.ShowWords(withContext(Dispatchers.IO) { Bip39.encode(entropy, wordList(list)) }))
     }
 
     fun confirmWords(words: List<String>) {
@@ -133,20 +166,31 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             _message.value = Message.Resource(R.string.confirm_wrong)
             return
         }
-        run(R.string.create_failed) {
-            val entropy = checkNotNull(newEntropy)
-            val cipher = withContext(Dispatchers.IO) { BiometricKey.newEncryptCipher() }
-            val released = fingerprint(activity, cipher, R.string.prompt_create) ?: return@run
-            val opened = try {
-                withContext(Dispatchers.IO) { vault.create(entropy, released) }
-            } catch (e: Exception) {
-                // As chaves podem já estar no disco: a tela inicial mostra em que pé ficou.
-                forgetNewWords()
-                showStart()
-                throw e
-            }
-            forgetNewWords()
-            showEntries(opened)
+        run(R.string.create_failed) { createVault(activity) }
+    }
+
+    private suspend fun createVault(activity: Activity) {
+        val cipher = withContext(Dispatchers.IO) { BiometricKey.newEncryptCipher() }
+        val released = fingerprint(activity, cipher, R.string.prompt_create) ?: return
+        val opened = try {
+            working { vault.create(newPassword, newEntropy, released) }
+        } catch (e: Exception) {
+            // As chaves podem já estar no disco: a tela inicial mostra em que pé ficou.
+            forgetNewSecrets()
+            showStart()
+            throw e
+        }
+        forgetNewSecrets()
+        showEntries(opened)
+    }
+
+    /** O Argon2 leva um instante: a tela mostra que o app não travou. */
+    private suspend fun <T> working(block: () -> T): T {
+        _busy.value = true
+        try {
+            return withContext(Dispatchers.Default) { block() }
+        } finally {
+            _busy.value = false
         }
     }
 
@@ -155,7 +199,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun unlock(activity: Activity) = run(R.string.open_failed) {
         val cipher = withContext(Dispatchers.IO) { vault.biometricIv()?.let(BiometricKey::decryptCipher) }
         if (cipher == null) {
-            go(Screen.Locked(fingerprintWorks = false, askNow = false))
+            go(withContext(Dispatchers.IO) { lockedScreen(fingerprintWorks = false, askNow = false) })
             return@run
         }
         val released = fingerprint(activity, cipher, R.string.prompt_unlock) ?: return@run
@@ -179,6 +223,19 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         } finally {
             entropy.fill(0)
         }
+        openWith(activity, masterKey)
+    }
+
+    fun unlockWithPassword(activity: Activity, password: String) = run(R.string.open_failed) {
+        val masterKey = try {
+            working { vault.masterKeyFromPassword(password) }
+        } catch (_: GeneralSecurityException) {
+            return@run say(R.string.password_wrong)
+        }
+        openWith(activity, masterKey)
+    }
+
+    private suspend fun openWith(activity: Activity, masterKey: ByteArray) {
         try {
             val opened = withContext(Dispatchers.IO) { vault.openDatabase(masterKey) }
             showEntries(opened)
@@ -193,7 +250,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    /** Depois de abrir com as palavras: se a digital não abre mais, registra outra. Cancelar não tranca o cofre. */
+    /** Depois de abrir com a senha mestra ou as palavras: se a digital não abre mais, registra outra. Cancelar não tranca o cofre. */
     private suspend fun renewFingerprint(activity: Activity, masterKey: ByteArray) {
         val stillWorks = withContext(Dispatchers.IO) { vault.biometricIv()?.let(BiometricKey::decryptCipher) != null }
         if (stillWorks || fingerprintSupport(activity) != FingerprintSupport.READY) return
@@ -247,15 +304,17 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun openDetails(id: String) = go(Screen.Details(id))
     fun openEditor(entry: Entry?) = go(Screen.Edit(entry))
     fun openWordEntry() = go(Screen.EnterWords)
+    fun openPasswordEntry() = go(Screen.EnterPassword)
 
     fun back() {
+        if (work?.isActive == true) return
         when (val current = _screen.value) {
             is Screen.ConfirmWords -> go(Screen.ShowWords(current.words))
-            is Screen.ShowWords -> {
-                forgetNewWords()
+            is Screen.NewPassword, is Screen.ShowWords -> {
+                forgetNewSecrets()
                 go(Screen.Welcome)
             }
-            Screen.EnterWords -> viewModelScope.launch { showStart() }
+            Screen.EnterWords, Screen.EnterPassword -> viewModelScope.launch { showStart() }
             is Screen.Details -> go(Screen.Entries)
             is Screen.Edit -> go(if (current.entry == null) Screen.Entries else Screen.Details(current.entry.id))
             else -> Unit
@@ -266,9 +325,10 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         _message.value = Message.Resource(id, *args)
     }
 
-    private fun forgetNewWords() {
+    private fun forgetNewSecrets() {
         newEntropy?.fill(0)
         newEntropy = null
+        newPassword = null
     }
 
     private fun wordList(name: String): WordList =
@@ -277,7 +337,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         }
 
     override fun onCleared() {
-        forgetNewWords()
+        forgetNewSecrets()
         database?.close()
     }
 }

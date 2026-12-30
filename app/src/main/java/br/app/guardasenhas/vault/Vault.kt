@@ -2,6 +2,7 @@ package br.app.guardasenhas.vault
 
 import android.content.Context
 import android.util.AtomicFile
+import br.app.guardasenhas.crypto.MasterPassword
 import br.app.guardasenhas.crypto.VaultCrypto
 import java.io.File
 import java.io.FileNotFoundException
@@ -25,19 +26,25 @@ class Vault(private val context: Context) {
         Status.DAMAGED
     }
 
-    /** [cipher] já liberado pela digital. As chaves vão para o disco antes de existir qualquer senha. */
-    fun create(entropy: ByteArray, cipher: Cipher): VaultDatabase {
+    /** Pelo menos um entre [password] e [entropy]. [cipher] já liberado pela digital. As chaves vão para o disco antes de existir qualquer senha. */
+    fun create(password: String?, entropy: ByteArray?, cipher: Cipher): VaultDatabase {
         check(status() == Status.NONE)
         val masterKey = VaultCrypto.newMasterKey()
         try {
-            writeKeys(KeyFile(VaultCrypto.wrapWithRecovery(masterKey, entropy), wrap(masterKey, cipher)))
+            writeKeys(
+                KeyFile(
+                    recovery = entropy?.let { VaultCrypto.wrapWithRecovery(masterKey, it) },
+                    password = password?.let { MasterPassword.wrap(masterKey, it) },
+                    biometric = wrap(masterKey, cipher),
+                ),
+            )
             return openDatabase(masterKey)
         } finally {
             masterKey.fill(0)
         }
     }
 
-    /** O iv da cópia presa à digital, ou nulo se só as palavras abrem o cofre. */
+    /** O iv da cópia presa à digital, ou nulo se a digital não abre mais o cofre. */
     fun biometricIv(): ByteArray? = readKeys()?.biometric?.iv
 
     fun unlockWithBiometric(cipher: Cipher): VaultDatabase {
@@ -49,9 +56,16 @@ class Vault(private val context: Context) {
         }
     }
 
+    fun hasPassword(): Boolean = readKeys()?.password != null
+    fun hasRecovery(): Boolean = readKeys()?.recovery != null
+
+    /** Lança GeneralSecurityException se a senha estiver errada. */
+    fun masterKeyFromPassword(password: String): ByteArray =
+        MasterPassword.unwrap(checkNotNull(readKeys()?.password), password)
+
     /** Lança GeneralSecurityException se as palavras não forem as deste cofre. */
     fun masterKeyFromRecovery(entropy: ByteArray): ByteArray =
-        VaultCrypto.unwrapWithRecovery(checkNotNull(readKeys()).recovery, entropy)
+        VaultCrypto.unwrapWithRecovery(checkNotNull(readKeys()?.recovery), entropy)
 
     fun openDatabase(masterKey: ByteArray): VaultDatabase =
         VaultDatabase.open(context, VaultCrypto.databaseKey(masterKey))

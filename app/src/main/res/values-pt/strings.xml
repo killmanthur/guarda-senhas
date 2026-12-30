@@ -1,9 +1,27 @@
 <resources>
+    <string name="welcome_body">O cofre é criptografado e abre com a sua digital.</string>
+    <string name="recovery_question">E se a digital deixar de funcionar?</string>
+    <string name="use_password">Senha mestra</string>
+    <string name="use_password_hint">Uma senha que você cria e lembra</string>
+    <string name="use_words">Palavras de recuperação</string>
+    <string name="use_words_hint">Uma lista que o app sorteia e você anota no papel</string>
+    <string name="warn_password_only">Se você esquecer a senha mestra e a digital deixar de funcionar, ninguém consegue recuperar o cofre. Nem nós.</string>
+    <string name="warn_words_only">Se você perder o papel e a digital deixar de funcionar, ninguém consegue recuperar o cofre. Nem nós.</string>
+    <string name="warn_both">Qualquer uma das duas abre o cofre. Se você perder ambas e a digital deixar de funcionar, ninguém consegue recuperar. Nem nós.</string>
+    <string name="warn_none">Escolha pelo menos uma. O Android desativa a chave da digital quando uma digital nova é cadastrada no celular, e o cofre se perderia.</string>
+    <string name="new_password_title">Crie a senha mestra</string>
+    <string name="new_password_body">Use pelo menos %1$d caracteres. Uma frase com quatro ou mais palavras sem relação entre si é forte e mais fácil de lembrar. Não repita uma senha de outro lugar.</string>
+    <string name="master_password">Senha mestra</string>
+    <string name="repeat_password">Repita a senha mestra</string>
+    <string name="password_too_short">A senha mestra precisa de pelo menos %1$d caracteres.</string>
+    <string name="password_mismatch">As duas senhas estão diferentes.</string>
+    <string name="password_wrong">Senha mestra errada.</string>
+    <string name="next">Continuar</string>
+    <string name="unlock_password">Usar a senha mestra</string>
+    <string name="locked_no_fingerprint">A digital não abre mais este cofre. Isso acontece quando uma digital nova é cadastrada no celular. Abra de outro jeito para registrar a digital de novo.</string>
     <string name="back">Voltar</string>
     <string name="cancel">Cancelar</string>
     <string name="welcome_title">Suas senhas, só neste celular</string>
-    <string name="welcome_body">O cofre é criptografado e abre com a sua digital. Se a digital deixar de funcionar, uma lista de palavras abre.</string>
-    <string name="words_how_many">Quantas palavras de recuperação?</string>
     <string name="words_12">12 palavras</string>
     <string name="words_24">24 palavras</string>
     <string name="words_12_hint">Bastam para quase todo mundo e são mais fáceis de anotar</string>
@@ -18,7 +36,6 @@
     <string name="confirm_wrong">Alguma palavra não confere. Olhe o papel.</string>
     <string name="confirm_finish">Concluir com a digital</string>
     <string name="locked_title">Cofre trancado</string>
-    <string name="locked_need_words">A digital não abre mais este cofre. Isso acontece quando uma digital nova é cadastrada no celular. Use as palavras de recuperação para registrar de novo.</string>
     <string name="unlock">Abrir com a digital</string>
     <string name="unlock_words">Usar as palavras de recuperação</string>
     <string name="enter_words_title">Palavras de recuperação</string>

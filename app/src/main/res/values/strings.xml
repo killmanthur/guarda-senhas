@@ -1,10 +1,28 @@
 <resources>
     <string name="app_name" translatable="false">Guarda Senhas</string>
+    <string name="welcome_body">The vault is encrypted and opens with your fingerprint.</string>
+    <string name="recovery_question">And if the fingerprint stops working?</string>
+    <string name="use_password">Master password</string>
+    <string name="use_password_hint">A password that you create and remember</string>
+    <string name="use_words">Recovery words</string>
+    <string name="use_words_hint">A list that the app draws and you write on paper</string>
+    <string name="warn_password_only">If you forget the master password and the fingerprint stops working, nobody can recover the vault. Not even us.</string>
+    <string name="warn_words_only">If you lose the paper and the fingerprint stops working, nobody can recover the vault. Not even us.</string>
+    <string name="warn_both">Either one opens the vault. If you lose both and the fingerprint stops working, nobody can recover it. Not even us.</string>
+    <string name="warn_none">Choose at least one. Android turns off the fingerprint key when a new fingerprint is added to the phone, and the vault would be lost.</string>
+    <string name="new_password_title">Create the master password</string>
+    <string name="new_password_body">Use at least %1$d characters. A phrase with four or more random words is strong and easier to remember. Do not reuse a password from another place.</string>
+    <string name="master_password">Master password</string>
+    <string name="repeat_password">Repeat the master password</string>
+    <string name="password_too_short">The master password needs at least %1$d characters.</string>
+    <string name="password_mismatch">The two passwords are different.</string>
+    <string name="password_wrong">Wrong master password.</string>
+    <string name="next">Continue</string>
+    <string name="unlock_password">Use master password</string>
+    <string name="locked_no_fingerprint">The fingerprint no longer opens this vault. This happens when a new fingerprint is added to the phone. Open it another way to register the fingerprint again.</string>
     <string name="back">Back</string>
     <string name="cancel">Cancel</string>
     <string name="welcome_title">Your passwords, only on this phone</string>
-    <string name="welcome_body">The vault is encrypted and opens with your fingerprint. If the fingerprint stops working, a list of words opens it.</string>
-    <string name="words_how_many">How many recovery words?</string>
     <string name="words_12">12 words</string>
     <string name="words_24">24 words</string>
     <string name="words_12_hint">Enough for almost everyone, and easier to write down</string>
@@ -19,7 +37,6 @@
     <string name="confirm_wrong">One of the words does not match. Check your paper.</string>
     <string name="confirm_finish">Finish with fingerprint</string>
     <string name="locked_title">Vault locked</string>
-    <string name="locked_need_words">The fingerprint no longer opens this vault. This happens when a new fingerprint is added to the phone. Use your recovery words to register it again.</string>
     <string name="unlock">Unlock with fingerprint</string>
     <string name="unlock_words">Use recovery words</string>
     <string name="enter_words_title">Recovery words</string>

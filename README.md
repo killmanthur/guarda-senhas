@@ -2,7 +2,7 @@
 
 **Português** · [English](README.en.md) · [Español](README.es.md)
 
-<img src="docs/icone.svg" width="112" alt="Ícone do Guarda Senhas: um cadeado claro em fundo verde-petróleo">
+<img src="docs/icone.svg" width="112" alt="Ícone do Guarda Senhas: um cadeado com um campo de senha no corpo, sobre linhas de digital">
 
 # Guarda Senhas
 
@@ -16,13 +16,14 @@
 
 > [!WARNING]
 > **Em desenvolvimento.** Ainda não há exportação nem sincronização: se você desinstalar o app, limpar os dados dele ou
-> perder o celular, as senhas se perdem, **mesmo com as palavras de recuperação**. Não deixe nele a única cópia de uma senha.
+> perder o celular, as senhas se perdem, **mesmo com a senha mestra ou as palavras de recuperação**. Não deixe nele a única cópia de uma senha.
 
 ## O que já funciona
 
 - Cofre criptografado no aparelho, sem acesso à internet (o app nem pede a permissão).
 - Abrir com a digital. A chave fica no hardware seguro do celular e cada uso pede uma digital.
-- 12 ou 24 palavras de recuperação, em português, inglês ou espanhol, para quando a digital deixar de funcionar.
+- Para quando a digital deixar de funcionar, você escolhe: uma senha mestra, 12 ou 24 palavras de recuperação (em português,
+  inglês ou espanhol) ou as duas coisas.
 - Criar, buscar, ver, editar e apagar senhas.
 - Prints, gravação de tela e miniatura nos apps recentes bloqueados.
 
@@ -42,18 +43,23 @@ Códigos 2FA ficam de fora de propósito: junto das senhas, deixariam de ser um 
 flowchart LR
     D[Digital] --> K[Chave no Android Keystore]
     P[12 ou 24 palavras] --> H[HKDF-SHA256]
+    S[Senha mestra] --> A[Argon2id]
     K -->|AES-GCM| M[Chave mestra]
     H -->|AES-GCM| M
+    A -->|AES-GCM| M
     M -->|HKDF-SHA256| B[(Banco SQLCipher)]
 ```
 
-- Uma **chave mestra** de 256 bits é sorteada na criação e nunca é guardada aberta. O aparelho guarda duas cópias cifradas:
-  uma só a digital abre; a outra, só as palavras.
+- Uma **chave mestra** de 256 bits é sorteada na criação e nunca é guardada aberta. O aparelho guarda cópias cifradas
+  dela: uma só a digital abre; as outras, só a senha mestra ou só as palavras.
+- A senha mestra passa pelo Argon2id (64 MiB, 3 passadas), que torna lento e caro tentar adivinhá-la. Mesmo assim, a força
+  dela depende de você: prefira uma frase longa. O mínimo é de 12 caracteres.
 - As senhas ficam em um banco Room cifrado pelo [SQLCipher](https://www.zetetic.net/sqlcipher/), com uma chave derivada da mestra.
 - As palavras seguem o [BIP-39](https://github.com/bitcoin/bips/blob/master/bip-0039.mediawiki). Elas não ficam salvas em lugar nenhum.
-- Se alguém cadastrar uma digital nova no celular, o Android destrói a chave da digital. O cofre passa a abrir só com as
-  palavras, e aí você registra a digital de novo.
-- A criptografia vem de bibliotecas prontas: Tink, SQLCipher e o próprio Android Keystore.
+- Se alguém cadastrar uma digital nova no celular, o Android destrói a chave da digital. O cofre passa a abrir só com a
+  senha mestra ou as palavras, e aí você registra a digital de novo.
+- **Sem a digital, a senha mestra e as palavras, não há como recuperar o cofre.**
+- A criptografia vem de bibliotecas prontas: Tink, Bouncy Castle (Argon2id), SQLCipher e o próprio Android Keystore.
 
 **Limites de hoje:** depois de aberto, o cofre só tranca pelo botão do cadeado ou quando o Android encerra o app. Um celular
 com root ou com um app malicioso de acessibilidade pode ler o que aparece na tela.
@@ -78,4 +84,5 @@ O código é [MIT](LICENSE). Os componentes de terceiros mantêm as deles:
 |---|---|
 | [SQLCipher](https://github.com/sqlcipher/sqlcipher-android), da Zetetic | BSD de 3 cláusulas |
 | [Tink](https://github.com/tink-crypto/tink-java), do Google | Apache 2.0 |
+| [Bouncy Castle](https://www.bouncycastle.org) | MIT |
 | [Listas de palavras do BIP-39](https://github.com/bitcoin/bips/tree/master/bip-0039) (`assets/bip39`) | MIT |
