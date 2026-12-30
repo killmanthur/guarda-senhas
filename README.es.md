@@ -78,4 +78,4 @@ Necesitas JDK 17 o posterior y el Android SDK.
 
 ## Licencia
 
-[MIT](LICENSE). Los componentes de terceros mantienen las suyas: SQLCipher (BSD de 3 cláusulas), Tink (Apache 2.0), Bouncy Castle (MIT), listas BIP-39 (MIT).
+[MIT](LICENSE). Los componentes de terceros mantienen las suyas: SQLCipher (BSD de 3 cláusulas), Tink (Apache 2.0), Bouncy Castle (MIT), listas BIP-39 (MIT), [iconos Tabler](https://github.com/tabler/tabler-icons) (MIT).

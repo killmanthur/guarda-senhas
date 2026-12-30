@@ -1,23 +1,29 @@
 package br.app.guardasenhas.ui
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.Button
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Checkbox
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
+import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -28,13 +34,13 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
-import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.withResumed
 import br.app.guardasenhas.Message
@@ -62,10 +68,10 @@ fun WelcomeScreen(message: Message?, onCreate: (withPassword: Boolean, wordCount
         var withPassword by remember { mutableStateOf(true) }
         var withWords by remember { mutableStateOf(false) }
         var wordCount by remember { mutableIntStateOf(12) }
-        Text(stringResource(R.string.welcome_title), style = MaterialTheme.typography.headlineMedium)
-        Text(stringResource(R.string.welcome_body))
+        Text(stringResource(R.string.welcome_title), style = MaterialTheme.typography.headlineSmall)
+        Muted(stringResource(R.string.welcome_body))
         Text(stringResource(R.string.recovery_question), style = MaterialTheme.typography.titleMedium)
-        Column {
+        Panel {
             RecoveryOption(R.string.use_password, R.string.use_password_hint, withPassword) { withPassword = it }
             RecoveryOption(R.string.use_words, R.string.use_words_hint, withWords) { withWords = it }
             if (withWords) Column(Modifier.selectableGroup().padding(start = 36.dp)) {
@@ -81,22 +87,13 @@ fun WelcomeScreen(message: Message?, onCreate: (withPassword: Boolean, wordCount
                 else -> R.string.warn_none
             }),
         )
-        Button(
+        AppButton(
+            stringResource(R.string.create_vault),
             { onCreate(withPassword, wordCount.takeIf { withWords }) },
-            Modifier.fillMaxWidth(),
             enabled = withPassword || withWords,
-        ) { Text(stringResource(R.string.create_vault)) }
+        )
         MessageText(message)
     }
-
-@Composable
-fun Warning(text: String) = Surface(
-    Modifier.fillMaxWidth(),
-    color = MaterialTheme.colorScheme.errorContainer,
-    shape = MaterialTheme.shapes.medium,
-) {
-    Text(text, Modifier.padding(16.dp))
-}
 
 @Composable
 private fun RecoveryOption(title: Int, hint: Int, checked: Boolean, onChange: (Boolean) -> Unit) = OptionRow(
@@ -110,7 +107,7 @@ private fun WordCountOption(title: Int, hint: Int, selected: Boolean, onClick: (
 
 @Composable
 private fun OptionRow(title: Int, hint: Int, modifier: Modifier, control: @Composable () -> Unit) = Row(
-    modifier.fillMaxWidth().padding(vertical = 8.dp),
+    modifier.fillMaxWidth().padding(vertical = 4.dp),
     verticalAlignment = Alignment.CenterVertically,
     horizontalArrangement = Arrangement.spacedBy(12.dp),
 ) {
@@ -139,11 +136,11 @@ fun NewPasswordScreen(
     PasswordField(R.string.master_password, password) { password = it }
     PasswordField(R.string.repeat_password, repeated) { repeated = it }
     MessageText(message)
-    Button(
+    AppButton(
+        stringResource(if (hasWords) R.string.next else R.string.confirm_finish),
         { onDone(password, repeated) },
-        Modifier.fillMaxWidth(),
         enabled = password.isNotEmpty() && repeated.isNotEmpty(),
-    ) { Text(stringResource(if (hasWords) R.string.next else R.string.confirm_finish)) }
+    )
 }
 
 @Composable
@@ -152,21 +149,16 @@ fun EnterPasswordScreen(message: Message?, onBack: () -> Unit, onOpen: (String) 
         var password by remember { mutableStateOf("") }
         PasswordField(R.string.master_password, password) { password = it }
         MessageText(message)
-        Button({ onOpen(password) }, Modifier.fillMaxWidth(), enabled = password.isNotEmpty()) {
-            Text(stringResource(R.string.open_vault))
-        }
+        AppButton(stringResource(R.string.open_vault), { onOpen(password) }, enabled = password.isNotEmpty())
     }
 
 @Composable
 fun ShowWordsScreen(words: List<String>, onBack: () -> Unit, onDone: () -> Unit) =
     Page(stringResource(R.string.words_title), onBack) {
         Text(stringResource(R.string.words_body))
-        Surface(
-            color = MaterialTheme.colorScheme.surfaceContainerLow,
-            shape = MaterialTheme.shapes.medium,
-        ) {
+        Panel {
             // Duas colunas, lidas de cima para baixo.
-            Row(Modifier.fillMaxWidth().padding(16.dp)) {
+            Row {
                 for (half in words.withIndex().chunked(words.size / 2)) {
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         for ((index, word) in half) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -177,7 +169,7 @@ fun ShowWordsScreen(words: List<String>, onBack: () -> Unit, onDone: () -> Unit)
                 }
             }
         }
-        Button(onDone, Modifier.fillMaxWidth()) { Text(stringResource(R.string.words_done)) }
+        AppButton(stringResource(R.string.words_done), onDone)
     }
 
 @Composable
@@ -200,9 +192,9 @@ fun ConfirmWordsScreen(
         )
     }
     MessageText(message)
-    Button({ onFinish(typed.toList()) }, Modifier.fillMaxWidth(), enabled = typed.all { it.isNotBlank() }) {
-        Text(stringResource(R.string.confirm_finish))
-    }
+    AppButton(
+        stringResource(R.string.confirm_finish), { onFinish(typed.toList()) }, enabled = typed.all { it.isNotBlank() },
+    )
 }
 
 @Composable
@@ -212,23 +204,44 @@ fun LockedScreen(
     onUnlock: () -> Unit,
     onUsePassword: () -> Unit,
     onUseWords: () -> Unit,
-) = Page(stringResource(R.string.locked_title)) {
+) = Scaffold { padding ->
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     // O Android recusa o pedido de digital se a tela ainda não estiver em primeiro plano.
     if (state.fingerprintWorks && state.askNow) LaunchedEffect(Unit) { lifecycle.withResumed(onUnlock) }
 
-    if (state.fingerprintWorks) {
-        Button(onUnlock, Modifier.fillMaxWidth()) { Text(stringResource(R.string.unlock)) }
-    } else {
-        Text(stringResource(R.string.locked_no_fingerprint))
+    Column(
+        Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState()).padding(24.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Icon(painterResource(R.drawable.ic_lock), null, Modifier.size(40.dp), MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(stringResource(R.string.locked_title), style = MaterialTheme.typography.titleLarge)
+        if (state.fingerprintWorks) {
+            Surface(
+                onUnlock,
+                Modifier.size(112.dp),
+                shape = CircleShape,
+                contentColor = MaterialTheme.colorScheme.primary,
+                border = BorderStroke(1.5.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.3f)),
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Icon(painterResource(R.drawable.ic_fingerprint), stringResource(R.string.unlock), Modifier.size(56.dp))
+                }
+            }
+            Muted(stringResource(R.string.unlock_hint))
+        } else {
+            Warning(stringResource(R.string.locked_no_fingerprint))
+        }
+        MessageText(message)
+        Column(Modifier.padding(top = 24.dp), Arrangement.spacedBy(12.dp)) {
+            if (state.hasPassword) AppButton(
+                stringResource(R.string.unlock_password), onUsePassword, kind = ButtonKind.SECONDARY, icon = R.drawable.ic_key,
+            )
+            if (state.hasWords) AppButton(
+                stringResource(R.string.unlock_words), onUseWords, kind = ButtonKind.SECONDARY, icon = R.drawable.ic_key,
+            )
+        }
     }
-    if (state.hasPassword) OutlinedButton(onUsePassword, Modifier.fillMaxWidth()) {
-        Text(stringResource(R.string.unlock_password))
-    }
-    if (state.hasWords) OutlinedButton(onUseWords, Modifier.fillMaxWidth()) {
-        Text(stringResource(R.string.unlock_words))
-    }
-    MessageText(message)
 }
 
 @Composable
@@ -244,7 +257,5 @@ fun EnterWordsScreen(message: Message?, onBack: () -> Unit, onOpen: (String) -> 
             keyboardOptions = WordKeyboard.copy(imeAction = ImeAction.Default),
         )
         MessageText(message)
-        Button({ onOpen(text) }, Modifier.fillMaxWidth(), enabled = text.isNotBlank()) {
-            Text(stringResource(R.string.open_vault))
-        }
+        AppButton(stringResource(R.string.open_vault), { onOpen(text) }, enabled = text.isNotBlank())
     }

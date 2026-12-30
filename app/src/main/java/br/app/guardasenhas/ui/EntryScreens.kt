@@ -1,11 +1,14 @@
 package br.app.guardasenhas.ui
 
+import android.os.Build
+import android.widget.Toast
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
@@ -13,13 +16,14 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FloatingActionButton
+import androidx.compose.material3.FloatingActionButtonDefaults
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
@@ -41,6 +45,7 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import br.app.guardasenhas.Clipboard
 import br.app.guardasenhas.Message
@@ -60,22 +65,20 @@ fun EntriesScreen(
     onOpen: (Entry) -> Unit,
     onSettings: () -> Unit,
 ) {
+    val copied = stringResource(R.string.password_copied, Clipboard.CLEAR_SECONDS)
+    val context = LocalContext.current
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text(stringResource(R.string.app_name)) },
+                title = { Text(stringResource(R.string.vault)) },
                 actions = {
-                    IconButton(onSettings) {
-                        Icon(painterResource(R.drawable.ic_settings), stringResource(R.string.settings))
-                    }
-                    IconButton(onLock) {
-                        Icon(painterResource(R.drawable.ic_lock), stringResource(R.string.lock_now))
-                    }
+                    ActionIcon(R.drawable.ic_settings, R.string.settings, MaterialTheme.colorScheme.onSurfaceVariant, onSettings)
+                    ActionIcon(R.drawable.ic_lock, R.string.lock_now, MaterialTheme.colorScheme.primary, onLock)
                 },
             )
         },
         floatingActionButton = {
-            FloatingActionButton(onAdd) {
+            FloatingActionButton(onAdd, shape = CircleShape, elevation = FloatingActionButtonDefaults.elevation(0.dp, 0.dp)) {
                 Icon(painterResource(R.drawable.ic_add), stringResource(R.string.add))
             }
         },
@@ -85,7 +88,13 @@ fun EntriesScreen(
             when {
                 entries == null -> Unit
                 entries.isEmpty() -> Notice(R.string.empty)
-                else -> EntryList(entries, onOpen)
+                else -> EntryList(entries, onOpen, onCopy = {
+                    Clipboard.copyPassword(context, it.password)
+                    // Do Android 13 em diante, o próprio sistema mostra que copiou.
+                    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
+                        Toast.makeText(context, copied, Toast.LENGTH_SHORT).show()
+                    }
+                })
             }
         }
     }
@@ -93,7 +102,12 @@ fun EntriesScreen(
 
 /** Busca e lista. [header] rola junto, acima das senhas. */
 @Composable
-private fun EntryList(entries: List<Entry>, onOpen: (Entry) -> Unit, header: LazyListScope.() -> Unit = {}) {
+private fun EntryList(
+    entries: List<Entry>,
+    onOpen: (Entry) -> Unit,
+    onCopy: ((Entry) -> Unit)? = null,
+    header: LazyListScope.() -> Unit = {},
+) {
     var query by remember { mutableStateOf("") }
     val found = entries.filter { entry ->
         listOf(entry.title, entry.site, entry.username).any { it.contains(query.trim(), ignoreCase = true) }
@@ -106,21 +120,39 @@ private fun EntryList(entries: List<Entry>, onOpen: (Entry) -> Unit, header: Laz
                 value = query,
                 onValueChange = { query = it },
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
-                label = { Text(stringResource(R.string.search)) },
+                placeholder = { Text(stringResource(R.string.search)) },
+                leadingIcon = { Icon(painterResource(R.drawable.ic_search), null) },
                 singleLine = true,
             )
         }
         if (found.isEmpty()) item { Notice(R.string.no_results) }
-        items(found, key = { it.id }) { EntryRow(it, onOpen) }
+        items(found, key = { it.id }) { EntryRow(it, onOpen, onCopy, isLast = it === found.last()) }
     }
 }
 
 @Composable
-private fun EntryRow(entry: Entry, onOpen: (Entry) -> Unit) = ListItem(
-    headlineContent = { Text(entry.title) },
-    supportingContent = { Text(entry.username.ifEmpty { displaySite(entry.site) }) },
-    modifier = Modifier.clickable { onOpen(entry) },
-)
+private fun EntryRow(entry: Entry, onOpen: (Entry) -> Unit, onCopy: ((Entry) -> Unit)?, isLast: Boolean) =
+    Column(Modifier.clickable { onOpen(entry) }.padding(horizontal = 16.dp)) {
+        Row(
+            Modifier.padding(vertical = 12.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            IconTile(iconOf(entry))
+            Column(Modifier.weight(1f)) {
+                Text(entry.title, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                val detail = entry.username.ifEmpty { displaySite(entry.site) }
+                if (detail.isNotEmpty()) Text(
+                    detail,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            if (onCopy != null) ActionIcon(R.drawable.ic_copy, R.string.copy_password) { onCopy(entry) }
+        }
+        if (!isLast) HorizontalDivider()
+    }
 
 /** Endereço de app do Chrome (android://certificado@pacote/) vira só o nome do pacote. */
 private fun displaySite(site: String) = appPackageOf(site) ?: site
@@ -139,7 +171,7 @@ fun PickScreen(state: Screen.Pick, entries: List<Entry>, message: Message?, onLe
         val requester = state.requester
         val others = entries.filter { entry -> state.matching.none { it.id == entry.id } }
         Column(Modifier.fillMaxSize().padding(padding).imePadding()) {
-            EntryList(others, onPick) {
+            EntryList(others, onPick, header = {
                 item {
                     Column(Modifier.padding(horizontal = 16.dp), Arrangement.spacedBy(12.dp)) {
                         MessageText(message)
@@ -154,7 +186,7 @@ fun PickScreen(state: Screen.Pick, entries: List<Entry>, message: Message?, onLe
                         }
                     }
                 }
-                items(state.matching, key = { it.id }) { EntryRow(it, onPick) }
+                items(state.matching, key = { it.id }) { EntryRow(it, onPick, onCopy = null, isLast = it === state.matching.last()) }
                 if (state.matching.isNotEmpty()) item {
                     Text(
                         stringResource(R.string.pick_others),
@@ -162,7 +194,7 @@ fun PickScreen(state: Screen.Pick, entries: List<Entry>, message: Message?, onLe
                         style = MaterialTheme.typography.titleSmall,
                     )
                 }
-            }
+            })
         }
     }
 
@@ -177,38 +209,42 @@ fun DetailsScreen(entry: Entry, message: Message?, onBack: () -> Unit, onEdit: (
     var visible by remember { mutableStateOf(false) }
     var passwordCopied by remember { mutableStateOf(false) }
     val context = LocalContext.current
-    Page(entry.title, onBack, actions = { TextButton(onEdit) { Text(stringResource(R.string.edit)) } }) {
-        Value(R.string.field_site, displaySite(entry.site))
-        if (entry.username.isNotEmpty()) Row(verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) { Value(R.string.field_username, entry.username) }
-            CopyButton(R.string.copy_username) {
-                Clipboard.copy(context, entry.username)
-                passwordCopied = false
-            }
+    Page("", onBack, actions = { ActionIcon(R.drawable.ic_edit, R.string.edit, onClick = onEdit) }) {
+        Row(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
+            IconTile(iconOf(entry))
+            Text(entry.title, style = MaterialTheme.typography.headlineSmall)
         }
-        Column {
-            Label(R.string.field_password)
+        Panel {
+            if (entry.username.isNotEmpty()) {
+                Value(R.string.field_username, entry.username) {
+                    ActionIcon(R.drawable.ic_copy, R.string.copy_username) {
+                        Clipboard.copy(context, entry.username)
+                        passwordCopied = false
+                    }
+                }
+                HorizontalDivider()
+            }
             // Tamanho fixo: a quantidade de pontos não revela o tamanho da senha.
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(if (visible) entry.password else "••••••••", Modifier.weight(1f), fontFamily = FontFamily.Monospace)
-                CopyButton(R.string.copy_password) {
+            Value(R.string.field_password, if (visible) entry.password else "••••••••", FontFamily.Monospace) {
+                ActionIcon(
+                    if (visible) R.drawable.ic_hide else R.drawable.ic_show, if (visible) R.string.hide else R.string.show,
+                ) { visible = !visible }
+                ActionIcon(R.drawable.ic_copy, R.string.copy_password) {
                     Clipboard.copyPassword(context, entry.password)
                     passwordCopied = true
                 }
             }
-            if (passwordCopied) Text(
-                stringResource(R.string.password_copied, Clipboard.CLEAR_SECONDS),
-                style = MaterialTheme.typography.bodySmall,
-            )
-            TextButton({ visible = !visible }, contentPadding = PaddingValues(0.dp)) {
-                Text(stringResource(if (visible) R.string.hide else R.string.show))
-            }
+            if (passwordCopied) Muted(stringResource(R.string.password_copied, Clipboard.CLEAR_SECONDS))
         }
-        Value(R.string.field_notes, entry.notes)
+        if (entry.site.isNotEmpty() || entry.notes.isNotEmpty()) Panel {
+            if (entry.site.isNotEmpty()) Value(R.string.field_site, displaySite(entry.site))
+            if (entry.site.isNotEmpty() && entry.notes.isNotEmpty()) HorizontalDivider()
+            if (entry.notes.isNotEmpty()) Value(R.string.field_notes, entry.notes)
+        }
         MessageText(message)
-        TextButton({ confirmDelete = true }, contentPadding = PaddingValues(0.dp)) {
-            Text(stringResource(R.string.delete), color = MaterialTheme.colorScheme.error)
-        }
+        AppButton(
+            stringResource(R.string.delete), { confirmDelete = true }, kind = ButtonKind.DANGER, icon = R.drawable.ic_delete,
+        )
     }
     if (confirmDelete) AlertDialog(
         onDismissRequest = { confirmDelete = false },
@@ -227,25 +263,18 @@ fun DetailsScreen(entry: Entry, message: Message?, onBack: () -> Unit, onEdit: (
 }
 
 @Composable
-private fun CopyButton(label: Int, onCopy: () -> Unit) = IconButton(onCopy) {
-    Icon(painterResource(R.drawable.ic_copy), stringResource(label))
-}
-
-@Composable
-private fun Value(label: Int, value: String) {
-    if (value.isEmpty()) return
-    Column {
-        Label(label)
-        Text(value)
+private fun Value(label: Int, value: String, font: FontFamily? = null, actions: @Composable RowScope.() -> Unit = {}) =
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f)) {
+            Text(
+                stringResource(label),
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Text(value, fontFamily = font)
+        }
+        actions()
     }
-}
-
-@Composable
-private fun Label(label: Int) = Text(
-    stringResource(label),
-    style = MaterialTheme.typography.labelMedium,
-    color = MaterialTheme.colorScheme.onSurfaceVariant,
-)
 
 @Composable
 fun EditScreen(
@@ -307,9 +336,9 @@ fun PasswordField(label: Int, value: String, onChange: (String) -> Unit) {
         visualTransformation = if (visible) VisualTransformation.None else PasswordVisualTransformation(),
         keyboardOptions = KeyboardOptions(autoCorrectEnabled = false, keyboardType = KeyboardType.Password),
         trailingIcon = {
-            TextButton({ visible = !visible }) {
-                Text(stringResource(if (visible) R.string.hide else R.string.show))
-            }
+            ActionIcon(
+                if (visible) R.drawable.ic_hide else R.drawable.ic_show, if (visible) R.string.hide else R.string.show,
+            ) { visible = !visible }
         },
     )
 }

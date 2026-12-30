@@ -78,4 +78,4 @@ Found a problem? Open an issue. For a security flaw, use the repository's **Secu
 
 ## License
 
-[MIT](LICENSE). Third-party components keep their own: SQLCipher (3-clause BSD), Tink (Apache 2.0), Bouncy Castle (MIT), BIP-39 word lists (MIT).
+[MIT](LICENSE). Third-party components keep their own: SQLCipher (3-clause BSD), Tink (Apache 2.0), Bouncy Castle (MIT), BIP-39 word lists (MIT), [Tabler icons](https://github.com/tabler/tabler-icons) (MIT).

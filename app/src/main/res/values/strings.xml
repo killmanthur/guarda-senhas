@@ -1,5 +1,7 @@
 <resources>
     <string name="app_name" translatable="false">Guarda Senhas</string>
+    <string name="vault">Vault</string>
+    <string name="unlock_hint">Touch to open with your fingerprint</string>
     <string name="copy_username">Copy username</string>
     <string name="copy_password">Copy password</string>
     <string name="password_copied">Password copied. It will be cleared in about %1$d seconds.</string>

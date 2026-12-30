@@ -1,4 +1,6 @@
 <resources>
+    <string name="vault">Bóveda</string>
+    <string name="unlock_hint">Toca para abrir con la huella</string>
     <string name="copy_username">Copiar usuario</string>
     <string name="copy_password">Copiar contraseña</string>
     <string name="password_copied">Contraseña copiada. Se borrará del portapapeles en unos %1$d segundos.</string>
