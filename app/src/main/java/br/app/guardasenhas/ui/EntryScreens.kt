@@ -1,0 +1,231 @@
+package br.app.guardasenhas.ui
+
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FloatingActionButton
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.ListItem
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TopAppBar
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.VisualTransformation
+import androidx.compose.ui.unit.dp
+import br.app.guardasenhas.Message
+import br.app.guardasenhas.R
+import br.app.guardasenhas.vault.Entry
+import java.util.UUID
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun EntriesScreen(
+    entries: List<Entry>?,
+    message: Message?,
+    onLock: () -> Unit,
+    onAdd: () -> Unit,
+    onOpen: (Entry) -> Unit,
+) {
+    var query by remember { mutableStateOf("") }
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                title = { Text(stringResource(R.string.app_name)) },
+                actions = {
+                    IconButton(onLock) {
+                        Icon(painterResource(R.drawable.ic_lock), stringResource(R.string.lock_now))
+                    }
+                },
+            )
+        },
+        floatingActionButton = {
+            FloatingActionButton(onAdd) {
+                Icon(painterResource(R.drawable.ic_add), stringResource(R.string.add))
+            }
+        },
+    ) { padding ->
+        Column(Modifier.fillMaxSize().padding(padding).imePadding()) {
+            if (message != null) Column(Modifier.padding(horizontal = 16.dp)) { MessageText(message) }
+            when {
+                entries == null -> Unit
+                entries.isEmpty() -> Notice(R.string.empty)
+                else -> {
+                    OutlinedTextField(
+                        value = query,
+                        onValueChange = { query = it },
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+                        label = { Text(stringResource(R.string.search)) },
+                        singleLine = true,
+                    )
+                    val found = entries.filter { entry ->
+                        listOf(entry.title, entry.site, entry.username).any { it.contains(query.trim(), ignoreCase = true) }
+                    }
+                    if (found.isEmpty()) Notice(R.string.no_results)
+                    // Espaço no fim para o botão + não cobrir a última senha.
+                    LazyColumn(contentPadding = PaddingValues(bottom = 88.dp)) {
+                        items(found, key = { it.id }) { entry ->
+                            ListItem(
+                                headlineContent = { Text(entry.title) },
+                                supportingContent = { Text(entry.username.ifEmpty { entry.site }) },
+                                modifier = Modifier.clickable { onOpen(entry) },
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun Notice(text: Int) = Box(Modifier.fillMaxWidth().padding(32.dp), Alignment.Center) {
+    Text(stringResource(text), color = MaterialTheme.colorScheme.onSurfaceVariant)
+}
+
+@Composable
+fun DetailsScreen(entry: Entry, message: Message?, onBack: () -> Unit, onEdit: () -> Unit, onDelete: () -> Unit) {
+    var confirmDelete by remember { mutableStateOf(false) }
+    var visible by remember { mutableStateOf(false) }
+    Page(entry.title, onBack, actions = { TextButton(onEdit) { Text(stringResource(R.string.edit)) } }) {
+        Value(R.string.field_site, entry.site)
+        Value(R.string.field_username, entry.username)
+        Column {
+            Label(R.string.field_password)
+            // Tamanho fixo: a quantidade de pontos não revela o tamanho da senha.
+            Text(if (visible) entry.password else "••••••••", fontFamily = FontFamily.Monospace)
+            TextButton({ visible = !visible }, contentPadding = PaddingValues(0.dp)) {
+                Text(stringResource(if (visible) R.string.hide else R.string.show))
+            }
+        }
+        Value(R.string.field_notes, entry.notes)
+        MessageText(message)
+        TextButton({ confirmDelete = true }, contentPadding = PaddingValues(0.dp)) {
+            Text(stringResource(R.string.delete), color = MaterialTheme.colorScheme.error)
+        }
+    }
+    if (confirmDelete) AlertDialog(
+        onDismissRequest = { confirmDelete = false },
+        title = { Text(stringResource(R.string.delete_title, entry.title)) },
+        text = { Text(stringResource(R.string.delete_body)) },
+        confirmButton = {
+            TextButton({
+                confirmDelete = false
+                onDelete()
+            }) { Text(stringResource(R.string.delete), color = MaterialTheme.colorScheme.error) }
+        },
+        dismissButton = {
+            TextButton({ confirmDelete = false }) { Text(stringResource(R.string.cancel)) }
+        },
+    )
+}
+
+@Composable
+private fun Value(label: Int, value: String) {
+    if (value.isEmpty()) return
+    Column {
+        Label(label)
+        Text(value)
+    }
+}
+
+@Composable
+private fun Label(label: Int) = Text(
+    stringResource(label),
+    style = MaterialTheme.typography.labelMedium,
+    color = MaterialTheme.colorScheme.onSurfaceVariant,
+)
+
+@Composable
+fun EditScreen(entry: Entry?, message: Message?, onBack: () -> Unit, onSave: (Entry) -> Unit) {
+    var title by remember { mutableStateOf(entry?.title.orEmpty()) }
+    var site by remember { mutableStateOf(entry?.site.orEmpty()) }
+    var username by remember { mutableStateOf(entry?.username.orEmpty()) }
+    var password by remember { mutableStateOf(entry?.password.orEmpty()) }
+    var notes by remember { mutableStateOf(entry?.notes.orEmpty()) }
+    var visible by remember { mutableStateOf(false) }
+
+    fun save() {
+        val now = System.currentTimeMillis()
+        onSave(
+            Entry(
+                id = entry?.id ?: UUID.randomUUID().toString(),
+                title = title.trim(), site = site.trim(), username = username.trim(),
+                // A senha vai como foi digitada: espaço pode fazer parte dela.
+                password = password, notes = notes.trim(),
+                createdAt = entry?.createdAt ?: now, updatedAt = now,
+            ),
+        )
+    }
+
+    Page(
+        stringResource(if (entry == null) R.string.add else R.string.edit),
+        onBack,
+        // Na barra, e não no fim do formulário, para o teclado aberto não esconder o botão.
+        actions = {
+            TextButton(::save, enabled = title.isNotBlank() && password.isNotEmpty()) {
+                Text(stringResource(R.string.save))
+            }
+        },
+    ) {
+        MessageText(message)
+        Field(R.string.field_title, title) { title = it }
+        Field(R.string.field_site, site, KeyboardType.Uri) { site = it }
+        Field(R.string.field_username, username, KeyboardType.Email) { username = it }
+        OutlinedTextField(
+            value = password,
+            onValueChange = { password = it },
+            modifier = Modifier.fillMaxWidth(),
+            label = { Text(stringResource(R.string.field_password)) },
+            singleLine = true,
+            visualTransformation = if (visible) VisualTransformation.None else PasswordVisualTransformation(),
+            keyboardOptions = KeyboardOptions(autoCorrectEnabled = false, keyboardType = KeyboardType.Password),
+            trailingIcon = {
+                TextButton({ visible = !visible }) {
+                    Text(stringResource(if (visible) R.string.hide else R.string.show))
+                }
+            },
+        )
+        Field(R.string.field_notes, notes, singleLine = false) { notes = it }
+    }
+}
+
+@Composable
+private fun Field(
+    label: Int,
+    value: String,
+    keyboardType: KeyboardType = KeyboardType.Text,
+    singleLine: Boolean = true,
+    onChange: (String) -> Unit,
+) = OutlinedTextField(
+    value = value,
+    onValueChange = onChange,
+    modifier = Modifier.fillMaxWidth(),
+    label = { Text(stringResource(label)) },
+    singleLine = singleLine,
+    keyboardOptions = KeyboardOptions(keyboardType = keyboardType),
+)

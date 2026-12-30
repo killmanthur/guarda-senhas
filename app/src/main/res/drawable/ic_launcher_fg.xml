@@ -1,0 +1,15 @@
+<!-- Cadeado com uma fechadura. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path
+        android:pathData="M42,50 V42 a12,12 0 0 1 24,0 V50"
+        android:strokeColor="#F4EFE4"
+        android:strokeWidth="6" />
+    <path
+        android:fillColor="#F4EFE4"
+        android:fillType="evenOdd"
+        android:pathData="M40,49 h28 a5,5 0 0 1 5,5 v18 a5,5 0 0 1 -5,5 h-28 a5,5 0 0 1 -5,-5 v-18 a5,5 0 0 1 5,-5 z M54,57 a4.5,4.5 0 0 0 -2.2,8.4 V71 h4.4 V65.400 A4.5,4.5 0 0 0 54,57 z" />
+</vector>

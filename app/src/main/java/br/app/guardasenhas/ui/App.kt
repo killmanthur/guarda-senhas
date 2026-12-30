@@ -1,0 +1,130 @@
+package br.app.guardasenhas.ui
+
+import android.content.Intent
+import android.hardware.biometrics.BiometricManager
+import android.provider.Settings
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.LocalActivity
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TopAppBar
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import br.app.guardasenhas.AppViewModel
+import br.app.guardasenhas.Message
+import br.app.guardasenhas.R
+import br.app.guardasenhas.Screen
+
+@Composable
+fun App(model: AppViewModel) {
+    val screen by model.screen.collectAsStateWithLifecycle()
+    val message by model.message.collectAsStateWithLifecycle()
+    val entries by model.entries.collectAsStateWithLifecycle()
+    val activity = checkNotNull(LocalActivity.current)
+
+    val canGoBack = when (screen) {
+        is Screen.ShowWords, is Screen.ConfirmWords, Screen.EnterWords, is Screen.Details, is Screen.Edit -> true
+        else -> false
+    }
+    BackHandler(enabled = canGoBack, onBack = model::back)
+
+    // key: cada tela começa com os campos limpos, mesmo que seja do mesmo tipo que a anterior.
+    key(screen) {
+        when (val current = screen) {
+            Screen.Loading -> Unit
+            Screen.Damaged -> DamagedScreen()
+            Screen.Welcome -> WelcomeScreen(message) { model.startCreation(activity, it) }
+            is Screen.ShowWords -> ShowWordsScreen(current.words, model::back) { model.confirmWords(current.words) }
+            is Screen.ConfirmWords -> ConfirmWordsScreen(current.positions, message, model::back) {
+                model.finishCreation(activity, current, it)
+            }
+            is Screen.Locked -> LockedScreen(
+                current.fingerprintWorks, current.askNow, message, { model.unlock(activity) }, model::openWordEntry,
+            )
+            Screen.EnterWords -> EnterWordsScreen(message, model::back) { model.unlockWithWords(activity, it) }
+            Screen.Entries -> EntriesScreen(
+                entries, message, model::lock, { model.openEditor(null) }, { model.openDetails(it.id) },
+            )
+            is Screen.Details -> entries?.find { it.id == current.id }?.let { entry ->
+                DetailsScreen(entry, message, model::back, { model.openEditor(entry) }, { model.delete(entry.id) })
+            }
+            is Screen.Edit -> EditScreen(current.entry, message, model::back, model::save)
+        }
+    }
+}
+
+/** Moldura das telas: barra no topo e conteúdo que rola e desvia do teclado. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun Page(
+    title: String,
+    onBack: (() -> Unit)? = null,
+    actions: @Composable RowScope.() -> Unit = {},
+    content: @Composable ColumnScope.() -> Unit,
+) = Scaffold(
+    topBar = {
+        TopAppBar(
+            title = { Text(title) },
+            navigationIcon = { if (onBack != null) BackButton(onBack) },
+            actions = actions,
+        )
+    },
+) { padding ->
+    Column(
+        Modifier
+            .fillMaxSize()
+            .padding(padding)
+            .imePadding()
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = 24.dp, vertical = 16.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp),
+        content = content,
+    )
+}
+
+@Composable
+private fun BackButton(onBack: () -> Unit) = IconButton(onBack) {
+    Icon(painterResource(R.drawable.ic_back), stringResource(R.string.back))
+}
+
+@Composable
+fun MessageText(message: Message?) {
+    if (message == null) return
+    val text = when (message) {
+        is Message.Resource -> stringResource(message.id, *message.args)
+        is Message.Text -> message.text
+        Message.NoFingerprintEnrolled -> stringResource(R.string.bio_none_enrolled)
+    }
+    Text(text, color = MaterialTheme.colorScheme.error)
+    if (message == Message.NoFingerprintEnrolled) {
+        val activity = checkNotNull(LocalActivity.current)
+        TextButton({
+            activity.startActivity(
+                Intent(Settings.ACTION_BIOMETRIC_ENROLL).putExtra(
+                    Settings.EXTRA_BIOMETRIC_AUTHENTICATORS_ALLOWED,
+                    BiometricManager.Authenticators.BIOMETRIC_STRONG,
+                ),
+            )
+        }) { Text(stringResource(R.string.bio_open_settings)) }
+    }
+}

@@ -1,0 +1,81 @@
+<div align="center">
+
+**Português** · [English](README.en.md) · [Español](README.es.md)
+
+<img src="docs/icone.svg" width="112" alt="Ícone do Guarda Senhas: um cadeado claro em fundo verde-petróleo">
+
+# Guarda Senhas
+
+**Suas senhas em um cofre criptografado, que abre com a sua digital.**
+
+![Android 12+](https://img.shields.io/badge/Android-12%2B-3DDC84?logo=android&logoColor=white)
+![Kotlin](https://img.shields.io/badge/Kotlin-Jetpack_Compose-7F52FF?logo=kotlin&logoColor=white)
+[![Licença MIT](https://img.shields.io/badge/licen%C3%A7a-MIT-green)](LICENSE)
+
+</div>
+
+> [!WARNING]
+> **Em desenvolvimento.** Ainda não há exportação nem sincronização: se você desinstalar o app, limpar os dados dele ou
+> perder o celular, as senhas se perdem, **mesmo com as palavras de recuperação**. Não deixe nele a única cópia de uma senha.
+
+## O que já funciona
+
+- Cofre criptografado no aparelho, sem acesso à internet (o app nem pede a permissão).
+- Abrir com a digital. A chave fica no hardware seguro do celular e cada uso pede uma digital.
+- 12 ou 24 palavras de recuperação, em português, inglês ou espanhol, para quando a digital deixar de funcionar.
+- Criar, buscar, ver, editar e apagar senhas.
+- Prints, gravação de tela e miniatura nos apps recentes bloqueados.
+
+## Próximos passos
+
+- [ ] Preenchimento automático (Autofill) e importar/exportar o CSV do Chrome
+- [ ] Trancar sozinho quando parado e copiar senha com limpeza em 30 s
+- [ ] Sincronização criptografada na pasta oculta do Google Drive
+- [ ] Alerta de senha vazada, fraca ou repetida, com o Have I Been Pwned
+- [ ] Extensão do Chrome pareada por QR code e aprovada no celular
+
+Códigos 2FA ficam de fora de propósito: junto das senhas, deixariam de ser um segundo fator.
+
+## Como o cofre funciona
+
+```mermaid
+flowchart LR
+    D[Digital] --> K[Chave no Android Keystore]
+    P[12 ou 24 palavras] --> H[HKDF-SHA256]
+    K -->|AES-GCM| M[Chave mestra]
+    H -->|AES-GCM| M
+    M -->|HKDF-SHA256| B[(Banco SQLCipher)]
+```
+
+- Uma **chave mestra** de 256 bits é sorteada na criação e nunca é guardada aberta. O aparelho guarda duas cópias cifradas:
+  uma só a digital abre; a outra, só as palavras.
+- As senhas ficam em um banco Room cifrado pelo [SQLCipher](https://www.zetetic.net/sqlcipher/), com uma chave derivada da mestra.
+- As palavras seguem o [BIP-39](https://github.com/bitcoin/bips/blob/master/bip-0039.mediawiki). Elas não ficam salvas em lugar nenhum.
+- Se alguém cadastrar uma digital nova no celular, o Android destrói a chave da digital. O cofre passa a abrir só com as
+  palavras, e aí você registra a digital de novo.
+- A criptografia vem de bibliotecas prontas: Tink, SQLCipher e o próprio Android Keystore.
+
+**Limites de hoje:** depois de aberto, o cofre só tranca pelo botão do cadeado ou quando o Android encerra o app. Um celular
+com root ou com um app malicioso de acessibilidade pode ler o que aparece na tela.
+
+## Compilar
+
+Precisa do JDK 17 ou mais novo e do Android SDK.
+
+```bash
+./gradlew assembleDebug                # APK em app/build/outputs/apk/debug
+./gradlew testDebugUnitTest            # testes no computador
+./gradlew connectedDebugAndroidTest    # testes do banco, em um celular ou emulador
+```
+
+Achou um problema? Abra uma issue. Se for uma falha de segurança, use a aba **Security** do repositório para avisar em particular.
+
+## Licença
+
+O código é [MIT](LICENSE). Os componentes de terceiros mantêm as deles:
+
+| Componente | Licença |
+|---|---|
+| [SQLCipher](https://github.com/sqlcipher/sqlcipher-android), da Zetetic | BSD de 3 cláusulas |
+| [Tink](https://github.com/tink-crypto/tink-java), do Google | Apache 2.0 |
+| [Listas de palavras do BIP-39](https://github.com/bitcoin/bips/tree/master/bip-0039) (`assets/bip39`) | MIT |

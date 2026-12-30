@@ -1,0 +1,76 @@
+package br.app.guardasenhas
+
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import br.app.guardasenhas.crypto.VaultCrypto
+import br.app.guardasenhas.vault.Entry
+import br.app.guardasenhas.vault.VaultDatabase
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertThrows
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+
+@RunWith(AndroidJUnit4::class)
+class VaultDatabaseTest {
+    private val context = InstrumentationRegistry.getInstrumentation().targetContext
+    private val key = VaultCrypto.databaseKey(ByteArray(32) { 7 })
+    private val entry = Entry(
+        title = "Exemplo", site = "example.com", username = "maria", password = "s3nha-de-teste",
+        notes = "", createdAt = 1, updatedAt = 1,
+    )
+
+    @Before
+    @After
+    fun clean() {
+        context.deleteDatabase(NAME)
+    }
+
+    private fun open(key: ByteArray) = VaultDatabase.open(context, key.copyOf(), NAME)
+
+    @Test
+    fun keepsEntriesAndNeverWritesThemInTheClear() = runBlocking {
+        open(key).run {
+            entries().save(entry)
+            // Ainda aberto: olha também o -wal, onde a escrita cai primeiro.
+            val files = context.getDatabasePath(NAME).parentFile!!.listFiles()!!.filter { it.name.startsWith(NAME) }
+            assertTrue(files.isNotEmpty())
+            for (file in files) {
+                val content = file.readBytes().toString(Charsets.ISO_8859_1)
+                assertFalse(file.name, content.contains(entry.password))
+                assertFalse(file.name, content.contains(entry.site))
+                assertFalse(file.name, content.startsWith("SQLite format 3"))
+            }
+            close()
+        }
+        open(key).run {
+            assertEquals(listOf(entry), entries().all().first())
+            entries().delete(entry.id)
+            assertEquals(emptyList<Entry>(), entries().all().first())
+            close()
+        }
+    }
+
+    /** O tratamento padrão de banco "corrompido" do Android é apagar o arquivo. Aqui isso seria perder tudo. */
+    @Test
+    fun wrongKeyFailsWithoutDeletingTheVault() = runBlocking {
+        open(key).run {
+            entries().save(entry)
+            close()
+        }
+        assertThrows(Exception::class.java) { open(VaultCrypto.databaseKey(ByteArray(32) { 8 })) }
+        open(key).run {
+            assertEquals(listOf(entry), entries().all().first())
+            close()
+        }
+    }
+
+    private companion object {
+        const val NAME = "test.db"
+    }
+}

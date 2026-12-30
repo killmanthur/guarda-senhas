@@ -1,0 +1,62 @@
+<div align="center">
+
+[Português](README.md) · [English](README.en.md) · **Español**
+
+<img src="docs/icone.svg" width="112" alt="Ícono de Guarda Senhas: un candado claro sobre fondo verde azulado">
+
+# Guarda Senhas
+
+**Tus contraseñas en una bóveda cifrada que se abre con tu huella.**
+
+</div>
+
+> [!WARNING]
+> **En desarrollo.** Aún no hay exportación ni sincronización: si desinstalas la app, borras sus datos o pierdes el teléfono,
+> las contraseñas se pierden, **aunque tengas las palabras de recuperación**. No guardes aquí la única copia de una contraseña.
+
+## Lo que ya funciona
+
+- Bóveda cifrada en el dispositivo, sin acceso a internet (la app ni siquiera pide el permiso).
+- Abrir con la huella. La clave vive en el hardware seguro del teléfono y cada uso pide una huella.
+- 12 o 24 palabras de recuperación, en portugués, inglés o español, para cuando la huella deje de funcionar.
+- Crear, buscar, ver, editar y eliminar contraseñas.
+- Capturas, grabación de pantalla y miniatura en apps recientes bloqueadas.
+
+## Próximos pasos
+
+- [ ] Autocompletar (Autofill) e importar/exportar el CSV de Chrome
+- [ ] Bloqueo por inactividad y copiar con limpieza a los 30 s
+- [ ] Sincronización cifrada en la carpeta oculta de Google Drive
+- [ ] Alerta de contraseñas filtradas, débiles o repetidas, con Have I Been Pwned
+- [ ] Extensión de Chrome vinculada por código QR y aprobada en el teléfono
+
+Los códigos 2FA quedan fuera a propósito: junto a las contraseñas dejarían de ser un segundo factor.
+
+## Cómo funciona la bóveda
+
+- Una **clave maestra** aleatoria de 256 bits nunca se guarda en claro. El dispositivo guarda dos copias cifradas (AES-GCM): una
+  que solo abre la huella, con Android Keystore, y otra que solo abren las palabras, con HKDF-SHA256.
+- Las contraseñas están en una base Room cifrada por [SQLCipher](https://www.zetetic.net/sqlcipher/), con una clave derivada de la maestra.
+- Las palabras siguen el [BIP-39](https://github.com/bitcoin/bips/blob/master/bip-0039.mediawiki) y no se guardan en ningún lugar.
+- Si alguien registra una huella nueva en el teléfono, Android destruye la clave de la huella. La bóveda solo se abre con las
+  palabras, y entonces puedes registrar la huella de nuevo.
+- La criptografía viene de bibliotecas existentes: Tink, SQLCipher y el propio Android Keystore.
+
+**Límites actuales:** una vez abierta, la bóveda solo se bloquea con el botón del candado o cuando Android cierra la app. Un
+teléfono con root o una app maliciosa de accesibilidad puede leer lo que aparece en pantalla.
+
+## Compilar
+
+Necesitas JDK 17 o posterior y el Android SDK.
+
+```bash
+./gradlew assembleDebug                # APK en app/build/outputs/apk/debug
+./gradlew testDebugUnitTest            # pruebas en la computadora
+./gradlew connectedDebugAndroidTest    # pruebas de la base, en un teléfono o emulador
+```
+
+¿Encontraste un problema? Abre una issue. Si es una falla de seguridad, usa la pestaña **Security** del repositorio para avisar en privado.
+
+## Licencia
+
+[MIT](LICENSE). Los componentes de terceros mantienen las suyas: SQLCipher (BSD de 3 cláusulas), Tink (Apache 2.0), listas BIP-39 (MIT).
