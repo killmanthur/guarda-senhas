@@ -12,8 +12,8 @@
 
 > [!WARNING]
 > **Work in progress.** Google Drive sync is off by default. Without it, if you uninstall the app, clear its data or lose your
-> phone, the passwords are gone, **even with the master password or the recovery words**. And it has not been tested with a real
-> account yet: do not keep the only copy of a password in it.
+> phone, the passwords are gone, **even with the master password or the recovery words**. And it is very
+> new: do not keep the only copy of a password in it.
 
 ## What works today
 
@@ -80,7 +80,7 @@ The **CSV has no protection at all**: anyone who opens the file sees every passw
 - It syncs when you open the vault and after every change. A password saved through Autofill goes the next time you open the app.
   The choice of which password belongs to each app is not synced.
 - Deleting from Drive asks for your fingerprint and for typing "delete". Other phones notice, stop syncing and keep their passwords.
-- All of this was tested with a fake Drive, not yet with a real Google account.
+- It has worked on a phone with a real Google account; two phones at the same time were only tested with a fake Drive.
 
 ## Build
 

@@ -16,8 +16,8 @@
 
 > [!WARNING]
 > **Em desenvolvimento.** A sincronização com o Google Drive vem desativada. Sem ela, se você desinstalar o app, limpar os dados
-> dele ou perder o celular, as senhas se perdem, **mesmo com a senha mestra ou as palavras de recuperação**. E ela ainda não foi
-> testada com uma conta de verdade: não deixe aqui a única cópia de uma senha.
+> dele ou perder o celular, as senhas se perdem, **mesmo com a senha mestra ou as palavras de recuperação**. E ela é muito
+> recente: não deixe aqui a única cópia de uma senha.
 
 ## O que já funciona
 
@@ -95,7 +95,8 @@ O **CSV não tem proteção nenhuma**: quem abrir o arquivo vê todas as senhas.
 - Sincroniza ao abrir o cofre e a cada mudança. Uma senha guardada pelo preenchimento automático vai na próxima vez que você
   abrir o app. A escolha de qual senha vale para cada app não é sincronizada.
 - Apagar do Drive pede a digital e digitar "deletar". Os outros celulares notam, param de sincronizar e mantêm as senhas deles.
-- Tudo foi testado com um Drive de mentira, ainda não com uma conta do Google de verdade.
+- Já funcionou em um celular com uma conta do Google de verdade; com dois celulares ao mesmo tempo, só foi testado com um Drive de
+  mentira.
 
 ## Compilar
 

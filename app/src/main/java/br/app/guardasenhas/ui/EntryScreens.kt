@@ -29,6 +29,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -111,6 +112,8 @@ fun EntriesScreen(
     }
 }
 
+private const val SEARCH = "search"
+
 /** Busca, rolagem e sites abertos, para a lista estar igual quando a pessoa volta dos detalhes. */
 class EntryListState {
     var query by mutableStateOf("")
@@ -118,7 +121,7 @@ class EntryListState {
     val scroll = LazyListState()
 }
 
-/** Busca e lista. [header] rola junto, acima das senhas. */
+/** Busca e lista. [header] rola junto, acima das senhas; a busca para no topo, sempre à mão. */
 @Composable
 private fun EntryList(
     entries: List<Entry>,
@@ -128,22 +131,31 @@ private fun EntryList(
     header: LazyListScope.() -> Unit = {},
 ) {
     val query = state.query.trim()
+    // Só pelo site: o mesmo e-mail costuma estar em quase todas as senhas.
     val found = entries.filter { entry ->
-        listOf(entry.title, entry.site, entry.username).any { it.contains(query, ignoreCase = true) }
+        listOf(entry.title, displaySite(entry.site)).any { it.contains(query, ignoreCase = true) }
     }
     val groups = remember(entries) { groupBySite(entries) }
     // Espaço no fim para o botão + não cobrir a última senha.
     LazyColumn(state = state.scroll, contentPadding = PaddingValues(bottom = 88.dp)) {
         header()
-        item {
-            OutlinedTextField(
-                value = state.query,
-                onValueChange = { state.query = it },
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
-                placeholder = { Text(stringResource(R.string.search)) },
-                leadingIcon = { Icon(painterResource(R.drawable.ic_search), null) },
-                singleLine = true,
-            )
+        stickyHeader(SEARCH) {
+            // Com fundo, para as senhas passarem por baixo.
+            Surface(color = MaterialTheme.colorScheme.background) {
+                OutlinedTextField(
+                    value = state.query,
+                    onValueChange = { typed ->
+                        state.query = typed
+                        // Os resultados começam logo abaixo da busca, mesmo se a lista já estava rolada.
+                        state.scroll.layoutInfo.visibleItemsInfo.find { it.key == SEARCH }
+                            ?.let { state.scroll.requestScrollToItem(it.index) }
+                    },
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+                    placeholder = { Text(stringResource(R.string.search)) },
+                    leadingIcon = { Icon(painterResource(R.drawable.ic_search), null) },
+                    singleLine = true,
+                )
+            }
         }
         if (found.isEmpty()) item { Notice(R.string.no_results) }
         // Quem busca quer ver as contas, sem precisar abrir o site antes.

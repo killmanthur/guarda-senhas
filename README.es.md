@@ -12,8 +12,8 @@
 
 > [!WARNING]
 > **En desarrollo.** La sincronización con Google Drive viene desactivada. Sin ella, si desinstalas la app, borras sus datos o
-> pierdes el teléfono, las contraseñas se pierden, **incluso con la contraseña maestra o las palabras de recuperación**. Y aún no
-> se probó con una cuenta real: no dejes aquí la única copia de una contraseña.
+> pierdes el teléfono, las contraseñas se pierden, **incluso con la contraseña maestra o las palabras de recuperación**. Y es
+> muy reciente: no dejes aquí la única copia de una contraseña.
 
 ## Lo que ya funciona
 
@@ -80,7 +80,7 @@ El **CSV no tiene ninguna protección**: quien abra el archivo ve todas las cont
 - Sincroniza al abrir la bóveda y con cada cambio. Una contraseña guardada con el autocompletado va la próxima vez que abras la app.
   La elección de qué contraseña usa cada app no se sincroniza.
 - Borrar del Drive pide la huella y escribir "eliminar". Los demás teléfonos lo notan, dejan de sincronizar y conservan las suyas.
-- Todo se probó con un Drive simulado, todavía no con una cuenta real de Google.
+- Ya funcionó en un teléfono con una cuenta real de Google; con dos teléfonos a la vez solo se probó con un Drive simulado.
 
 ## Compilar
 
