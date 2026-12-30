@@ -2,10 +2,16 @@ package br.app.guardasenhas
 
 import android.app.Activity
 import android.app.Application
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
 import android.net.Uri
+import android.os.SystemClock
 import android.provider.DocumentsContract
 import android.util.Log
 import androidx.annotation.StringRes
+import androidx.core.content.ContextCompat
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import br.app.guardasenhas.autofill.AutofillRequest
@@ -26,11 +32,14 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import java.io.ByteArrayOutputStream
 import java.io.InputStream
 import java.security.GeneralSecurityException
@@ -110,7 +119,25 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     private var newPassword: String? = null
     private var work: Job? = null
 
+    private var visible = false
+    private var lastTouch = 0L
+    private var idleJob: Job? = null
+    private var locking = false
+
+    /** O que está digitado na edição. Fica na memória se o cofre trancar no meio, para nada se perder. */
+    private var draft: Screen.Edit? = null
+
+    /** Para onde voltar depois de abrir um cofre que trancou sozinho. */
+    private var resume: Screen? = null
+
+    private val screenOff = object : BroadcastReceiver() {
+        override fun onReceive(context: Context, intent: Intent) = lock(askNow = true)
+    }
+
     init {
+        ContextCompat.registerReceiver(
+            app, screenOff, IntentFilter(Intent.ACTION_SCREEN_OFF), ContextCompat.RECEIVER_NOT_EXPORTED,
+        )
         viewModelScope.launch { showStart(askNow = true) }
     }
 
@@ -301,15 +328,57 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             is GateResult.Failed -> null.also { _message.value = Message.Text(result.message) }
         }
 
-    fun lock() {
-        if (work?.isActive == true) return
-        entriesJob?.cancel()
-        _entries.value = null
-        val wasOpen = database != null
-        database = null
+    /** Pelo cadeado, por tempo parado ou porque a tela do celular apagou. */
+    fun lock(askNow: Boolean = false) {
+        if (database == null || locking) return
+        locking = true
+        idleJob?.cancel()
+        exportApproved = false
+        val leaving = _screen.value
+        val running = work
+        // Some da tela já, antes de esperar qualquer coisa.
+        go(Screen.Loading)
         work = viewModelScope.launch {
-            withContext(Dispatchers.IO) { if (wasOpen) Vault.close() }
-            showStart()
+            // Uma gravação termina em instantes; um pedido de digital aberto poderia esperar para sempre.
+            withTimeoutOrNull(2_000) { running?.join() }
+            running?.cancelAndJoin()
+            resume = when {
+                request != null -> null // Aqui, abrir de novo já volta ao pedido do outro app.
+                _screen.value is Screen.FileLeft -> _screen.value
+                leaving is Screen.FileLeft -> leaving
+                else -> draft
+            }
+            entriesJob?.cancel()
+            _entries.value = null
+            withContext(NonCancellable + Dispatchers.IO) {
+                database = null
+                Vault.close()
+            }
+            locking = false
+            showStart(askNow)
+        }
+    }
+
+    /** Alguém tocou na tela ou digitou. */
+    fun touched() {
+        lastTouch = SystemClock.elapsedRealtime()
+    }
+
+    fun onVisible(visible: Boolean) {
+        this.visible = visible
+        // Em segundo plano, o Android pode ter congelado o app e o relógio de [watchIdle] com ele.
+        if (visible && idleLeft() <= 0) lock(askNow = true)
+    }
+
+    private fun idleLeft() = lastTouch + IDLE_MILLIS - SystemClock.elapsedRealtime()
+
+    private fun watchIdle() {
+        touched()
+        idleJob?.cancel()
+        idleJob = viewModelScope.launch {
+            while (idleLeft() > 0) delay(idleLeft())
+            // Com o app na frente, pedir a digital sozinho só atrapalharia quem largou o celular na mesa.
+            lock(askNow = !visible)
         }
     }
 
@@ -317,9 +386,14 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     private suspend fun showEntries(opened: VaultDatabase) {
         database = opened
+        watchIdle()
+        entriesJob?.cancel()
         entriesJob = viewModelScope.launch { opened.entries().all().collect { _entries.value = it } }
         when (val request = request) {
-            null -> go(Screen.Entries)
+            null -> {
+                go(resume ?: Screen.Entries)
+                resume = null
+            }
             is AutofillRequest.Fill -> {
                 val matching = matching(opened, request.requester)
                 // Uma só, e certa: a digital já foi a confirmação.
@@ -367,6 +441,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     fun save(entry: Entry) = run(R.string.save_failed) {
         checkNotNull(database).entries().save(entry)
+        draft = null
         if (request != null) {
             linkToApp(entry)
             _outcome.value = entry
@@ -460,6 +535,12 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     fun openDetails(id: String) = go(Screen.Details(id))
     fun openEditor(entry: Entry?) = go(Screen.Edit(entry))
+
+    /** A cada mudança na edição. Vale como toque: digitar no teclado não conta como mexer na nossa tela. */
+    fun keepDraft(entry: Entry, isNew: Boolean) {
+        touched()
+        if (database != null && !locking) draft = Screen.Edit(entry, isNew)
+    }
     fun openWordEntry() = go(Screen.EnterWords)
     fun openPasswordEntry() = go(Screen.EnterPassword)
 
@@ -473,7 +554,10 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             }
             Screen.EnterWords, Screen.EnterPassword -> viewModelScope.launch { showStart() }
             is Screen.Details -> go(Screen.Entries)
-            is Screen.Edit -> go(if (current.entry == null) Screen.Entries else Screen.Details(current.entry.id))
+            is Screen.Edit -> {
+                draft = null
+                go(if (current.isNew || current.entry == null) Screen.Entries else Screen.Details(current.entry.id))
+            }
             Screen.Settings -> go(Screen.Entries)
             is Screen.ImportPreview, is Screen.FileLeft -> go(Screen.Settings)
             else -> Unit
@@ -496,11 +580,13 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         }
 
     override fun onCleared() {
+        getApplication<Application>().unregisterReceiver(screenOff)
         forgetNewSecrets()
         if (database != null) Vault.close()
     }
 
     private companion object {
+        const val IDLE_MILLIS = 2 * 60 * 1000L
         const val MAX_IMPORT_BYTES = 10 * 1024 * 1024
     }
 }

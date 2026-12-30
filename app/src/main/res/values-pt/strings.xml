@@ -1,4 +1,7 @@
 <resources>
+    <string name="copy_username">Copiar usuário</string>
+    <string name="copy_password">Copiar senha</string>
+    <string name="password_copied">Senha copiada. Ela será apagada da área de transferência em cerca de %1$d segundos.</string>
     <string name="settings">Configurações</string>
     <string name="autofill_title">Preenchimento automático</string>
     <string name="autofill_body">Quando um app ou site pedir login, toque em “Guarda Senhas” e use a digital.</string>

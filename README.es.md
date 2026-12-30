@@ -22,12 +22,13 @@
   inglés o español) o ambas.
 - Crear, buscar, ver, editar y eliminar contraseñas.
 - Capturas, grabación de pantalla y miniatura en apps recientes bloqueadas.
+- Se bloquea sola tras 2 minutos sin uso o en cuanto se apaga la pantalla del teléfono.
+- Copiar la contraseña, con limpieza del portapapeles en unos 30 segundos.
 - Completar y guardar inicios de sesión de otras apps y sitios (Autofill), siempre con la huella, la contraseña maestra o las palabras.
 - Importar el CSV de contraseñas de Chrome y exportar en el mismo formato. Exportar pide la huella.
 
 ## Próximos pasos
 
-- [ ] Bloqueo por inactividad y copiar con limpieza a los 30 s
 - [ ] Sincronización cifrada en la carpeta oculta de Google Drive
 - [ ] Alerta de contraseñas filtradas, débiles o repetidas, con Have I Been Pwned
 - [ ] Extensión de Chrome vinculada por código QR y aprobada en el teléfono
@@ -47,8 +48,9 @@ Los códigos 2FA quedan fuera a propósito: junto a las contraseñas dejarían d
 - **Sin la huella, la contraseña maestra y las palabras, no hay forma de recuperar la bóveda.**
 - La criptografía viene de bibliotecas existentes: Tink, Bouncy Castle (Argon2id), SQLCipher y el propio Android Keystore.
 
-**Límites actuales:** una vez abierta, la bóveda solo se bloquea con el botón del candado o cuando Android cierra la app. Un
-teléfono con root o una app maliciosa de accesibilidad puede leer lo que aparece en pantalla.
+**Límites actuales:** un teléfono con root o una app maliciosa de accesibilidad puede leer lo que aparece en pantalla. En segundo
+plano, Android puede congelar la app: la contraseña copiada desaparece con unos segundos de retraso y la bóveda se bloquea en
+cuanto vuelves. Si se bloquea en medio de una edición, lo que escribiste queda en la memoria de la app hasta que la abras de nuevo.
 
 ## Cómo funciona el autocompletado
 

@@ -9,13 +9,10 @@ import android.service.autofill.Dataset
 import android.view.autofill.AutofillId
 import android.view.autofill.AutofillManager
 import android.view.autofill.AutofillValue
-import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
-import androidx.activity.viewModels
 import androidx.core.content.IntentCompat
 import androidx.lifecycle.lifecycleScope
-import br.app.guardasenhas.AppViewModel
-import br.app.guardasenhas.protectWindow
+import br.app.guardasenhas.VaultActivity
 import br.app.guardasenhas.ui.App
 import br.app.guardasenhas.ui.AppTheme
 import br.app.guardasenhas.vault.Entry
@@ -33,12 +30,9 @@ sealed interface AutofillRequest {
 }
 
 /** Abre o cofre sobre o app que pediu a senha, e devolve só a senha escolhida. */
-class AutofillActivity : ComponentActivity() {
-    private val model: AppViewModel by viewModels()
-
+class AutofillActivity : VaultActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        protectWindow()
         if (model.request == null) model.request = readRequest() ?: return finish()
         lifecycleScope.launch {
             val entry = model.outcome.filterNotNull().first()
