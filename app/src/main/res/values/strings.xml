@@ -1,5 +1,8 @@
 <resources>
     <string name="app_name" translatable="false">Guarda Senhas</string>
+    <string name="copy_username">Copy username</string>
+    <string name="copy_password">Copy password</string>
+    <string name="password_copied">Password copied. It will be cleared in about %1$d seconds.</string>
     <string name="settings">Settings</string>
     <string name="autofill_title">Autofill</string>
     <string name="autofill_body">When an app or site asks for a login, tap “Guarda Senhas” and use your fingerprint.</string>

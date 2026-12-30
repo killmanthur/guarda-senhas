@@ -26,12 +26,13 @@
   inglês ou espanhol) ou as duas coisas.
 - Criar, buscar, ver, editar e apagar senhas.
 - Prints, gravação de tela e miniatura nos apps recentes bloqueados.
+- Trancar sozinho após 2 minutos sem uso ou assim que a tela do celular apaga.
+- Copiar a senha, com limpeza da área de transferência em cerca de 30 segundos.
 - Preencher e guardar logins de outros apps e sites (Autofill), sempre com a digital, a senha mestra ou as palavras.
 - Importar o CSV de senhas do Chrome, e exportar no mesmo formato. Exportar pede a digital.
 
 ## Próximos passos
 
-- [ ] Trancar sozinho quando parado e copiar senha com limpeza em 30 s
 - [ ] Sincronização criptografada na pasta oculta do Google Drive
 - [ ] Alerta de senha vazada, fraca ou repetida, com o Have I Been Pwned
 - [ ] Extensão do Chrome pareada por QR code e aprovada no celular
@@ -62,8 +63,9 @@ flowchart LR
 - **Sem a digital, a senha mestra e as palavras, não há como recuperar o cofre.**
 - A criptografia vem de bibliotecas prontas: Tink, Bouncy Castle (Argon2id), SQLCipher e o próprio Android Keystore.
 
-**Limites de hoje:** depois de aberto, o cofre só tranca pelo botão do cadeado ou quando o Android encerra o app. Um celular
-com root ou com um app malicioso de acessibilidade pode ler o que aparece na tela.
+**Limites de hoje:** um celular com root ou com um app malicioso de acessibilidade pode ler o que aparece na tela. Em segundo
+plano, o Android pode congelar o app: a senha copiada some com alguns segundos de atraso, e o cofre tranca assim que você volta.
+Se o cofre trancar no meio de uma edição, o que você digitou fica na memória do app até você abrir de novo.
 
 ## Como o preenchimento funciona
 

@@ -75,12 +75,12 @@ fun App(model: AppViewModel, onLeave: () -> Unit = {}) {
             Screen.EnterPassword -> EnterPasswordScreen(message, model::back) { model.unlockWithPassword(activity, it) }
             Screen.EnterWords -> EnterWordsScreen(message, model::back) { model.unlockWithWords(activity, it) }
             Screen.Entries -> EntriesScreen(
-                entries, message, model::lock, { model.openEditor(null) }, { model.openDetails(it.id) }, model::openSettings,
+                entries, message, { model.lock() }, { model.openEditor(null) }, { model.openDetails(it.id) }, model::openSettings,
             )
             is Screen.Details -> entries?.find { it.id == current.id }?.let { entry ->
                 DetailsScreen(entry, message, model::back, { model.openEditor(entry) }, { model.delete(entry.id) })
             }
-            is Screen.Edit -> EditScreen(current.entry, current.isNew, message, back, model::save)
+            is Screen.Edit -> EditScreen(current.entry, current.isNew, message, back, model::keepDraft, model::save)
             is Screen.Pick -> PickScreen(current, entries.orEmpty(), message, onLeave, model::pick)
             Screen.Settings -> SettingsScreen(
                 message, model::back, model::readImport, { then -> model.approveExport(activity, then) }, model::export,

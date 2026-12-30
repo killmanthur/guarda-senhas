@@ -1,4 +1,7 @@
 <resources>
+    <string name="copy_username">Copiar usuario</string>
+    <string name="copy_password">Copiar contraseña</string>
+    <string name="password_copied">Contraseña copiada. Se borrará del portapapeles en unos %1$d segundos.</string>
     <string name="settings">Ajustes</string>
     <string name="autofill_title">Autocompletar</string>
     <string name="autofill_body">Cuando una app o un sitio pida iniciar sesión, toca “Guarda Senhas” y usa tu huella.</string>

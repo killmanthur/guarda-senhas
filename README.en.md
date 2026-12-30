@@ -22,12 +22,13 @@
   Spanish), or both.
 - Create, search, view, edit and delete passwords.
 - Screenshots, screen recording and the recent-apps thumbnail are blocked.
+- Locks itself after 2 minutes without use, or as soon as the phone's screen turns off.
+- Copy a password, with the clipboard cleared in about 30 seconds.
 - Fill and save logins from other apps and sites (Autofill), always with your fingerprint, master password or words.
 - Import Chrome's password CSV, and export in the same format. Exporting asks for your fingerprint.
 
 ## Next steps
 
-- [ ] Auto-lock when idle, and copy with the clipboard cleared after 30 s
 - [ ] Encrypted sync in Google Drive's hidden app folder
 - [ ] Leaked, weak and reused password alerts, with Have I Been Pwned
 - [ ] Chrome extension paired by QR code and approved on the phone
@@ -47,8 +48,9 @@
 - **Without the fingerprint, the master password and the words, the vault cannot be recovered.**
 - The cryptography comes from existing libraries: Tink, Bouncy Castle (Argon2id), SQLCipher and Android Keystore itself.
 
-**Current limits:** once open, the vault only locks with the padlock button or when Android ends the app. A rooted phone or a
-malicious accessibility app can read what is on screen.
+**Current limits:** a rooted phone or a malicious accessibility app can read what is on screen. In the background, Android may
+freeze the app: a copied password then disappears a few seconds late, and the vault locks as soon as you come back. If the vault
+locks while you are editing, what you typed stays in the app's memory until you open it again.
 
 ## How autofill works
 

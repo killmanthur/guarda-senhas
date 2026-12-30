@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
@@ -26,12 +27,14 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
@@ -39,6 +42,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
+import br.app.guardasenhas.Clipboard
 import br.app.guardasenhas.Message
 import br.app.guardasenhas.R
 import br.app.guardasenhas.Screen
@@ -171,13 +175,31 @@ private fun Notice(text: Int) = Box(Modifier.fillMaxWidth().padding(32.dp), Alig
 fun DetailsScreen(entry: Entry, message: Message?, onBack: () -> Unit, onEdit: () -> Unit, onDelete: () -> Unit) {
     var confirmDelete by remember { mutableStateOf(false) }
     var visible by remember { mutableStateOf(false) }
+    var passwordCopied by remember { mutableStateOf(false) }
+    val context = LocalContext.current
     Page(entry.title, onBack, actions = { TextButton(onEdit) { Text(stringResource(R.string.edit)) } }) {
         Value(R.string.field_site, displaySite(entry.site))
-        Value(R.string.field_username, entry.username)
+        if (entry.username.isNotEmpty()) Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) { Value(R.string.field_username, entry.username) }
+            CopyButton(R.string.copy_username) {
+                Clipboard.copy(context, entry.username)
+                passwordCopied = false
+            }
+        }
         Column {
             Label(R.string.field_password)
             // Tamanho fixo: a quantidade de pontos não revela o tamanho da senha.
-            Text(if (visible) entry.password else "••••••••", fontFamily = FontFamily.Monospace)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(if (visible) entry.password else "••••••••", Modifier.weight(1f), fontFamily = FontFamily.Monospace)
+                CopyButton(R.string.copy_password) {
+                    Clipboard.copyPassword(context, entry.password)
+                    passwordCopied = true
+                }
+            }
+            if (passwordCopied) Text(
+                stringResource(R.string.password_copied, Clipboard.CLEAR_SECONDS),
+                style = MaterialTheme.typography.bodySmall,
+            )
             TextButton({ visible = !visible }, contentPadding = PaddingValues(0.dp)) {
                 Text(stringResource(if (visible) R.string.hide else R.string.show))
             }
@@ -205,6 +227,11 @@ fun DetailsScreen(entry: Entry, message: Message?, onBack: () -> Unit, onEdit: (
 }
 
 @Composable
+private fun CopyButton(label: Int, onCopy: () -> Unit) = IconButton(onCopy) {
+    Icon(painterResource(R.drawable.ic_copy), stringResource(label))
+}
+
+@Composable
 private fun Value(label: Int, value: String) {
     if (value.isEmpty()) return
     Column {
@@ -221,32 +248,39 @@ private fun Label(label: Int) = Text(
 )
 
 @Composable
-fun EditScreen(entry: Entry?, isNew: Boolean, message: Message?, onBack: () -> Unit, onSave: (Entry) -> Unit) {
+fun EditScreen(
+    entry: Entry?,
+    isNew: Boolean,
+    message: Message?,
+    onBack: () -> Unit,
+    onChange: (Entry, isNew: Boolean) -> Unit,
+    onSave: (Entry) -> Unit,
+) {
+    val id = remember { entry?.id ?: UUID.randomUUID().toString() }
     var title by remember { mutableStateOf(entry?.title.orEmpty()) }
     var site by remember { mutableStateOf(entry?.site.orEmpty()) }
     var username by remember { mutableStateOf(entry?.username.orEmpty()) }
     var password by remember { mutableStateOf(entry?.password.orEmpty()) }
     var notes by remember { mutableStateOf(entry?.notes.orEmpty()) }
 
-    fun save() {
+    fun typed(): Entry {
         val now = System.currentTimeMillis()
-        onSave(
-            Entry(
-                id = entry?.id ?: UUID.randomUUID().toString(),
-                title = title.trim(), site = site.trim(), username = username.trim(),
-                // A senha vai como foi digitada: espaço pode fazer parte dela.
-                password = password, notes = notes.trim(),
-                createdAt = entry?.createdAt ?: now, updatedAt = now,
-            ),
+        return Entry(
+            id = id,
+            title = title.trim(), site = site.trim(), username = username.trim(),
+            // A senha vai como foi digitada: espaço pode fazer parte dela.
+            password = password, notes = notes.trim(),
+            createdAt = entry?.createdAt ?: now, updatedAt = now,
         )
     }
+    LaunchedEffect(title, site, username, password, notes) { onChange(typed(), isNew) }
 
     Page(
         stringResource(if (isNew) R.string.add else R.string.edit),
         onBack,
         // Na barra, e não no fim do formulário, para o teclado aberto não esconder o botão.
         actions = {
-            TextButton(::save, enabled = title.isNotBlank() && password.isNotEmpty()) {
+            TextButton({ onSave(typed()) }, enabled = title.isNotBlank() && password.isNotEmpty()) {
                 Text(stringResource(R.string.save))
             }
         },
