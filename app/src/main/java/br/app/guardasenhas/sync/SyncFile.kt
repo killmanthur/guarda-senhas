@@ -10,22 +10,27 @@ import java.util.Base64
 class SyncFile(
     /** De qual cofre é. Vem da chave mestra, e não a revela. */
     val vaultId: String,
-    /** As cópias cifradas da chave mestra, para outro celular abrir com a senha mestra ou as palavras. */
-    val keys: KeyFile,
+    /**
+     * As cópias cifradas da chave mestra ([KeyFile] sem a digital), para outro celular abrir com a senha mestra ou as
+     * palavras. Fica como texto porque a cifra de [data] confere exatamente estes caracteres.
+     */
+    val keysJson: String,
     val data: ByteArray,
 ) {
+    val keys = KeyFile.parse(keysJson).withBiometric(null)
+
     fun toJson(): String = JSONObject().put("version", VERSION).put("vault", vaultId)
-        .put("keys", JSONObject(keys.toJson())).put("data", Base64.getEncoder().encodeToString(data)).toString()
+        .put("keys", keysJson).put("data", Base64.getEncoder().encodeToString(data)).toString()
 
     companion object {
-        private const val VERSION = 1
+        private const val VERSION = 2
 
         fun parse(json: String): SyncFile {
             val root = JSONObject(json)
             require(root.getInt("version") == VERSION) { "Versão desconhecida" }
             return SyncFile(
                 root.getString("vault"),
-                KeyFile.parse(root.getJSONObject("keys").toString()).withBiometric(null),
+                root.getString("keys"),
                 Base64.getDecoder().decode(root.getString("data")),
             )
         }
@@ -36,17 +41,21 @@ class SyncFile(
 class SyncCrypto(masterKey: ByteArray) {
     val vaultId = VaultCrypto.vaultId(masterKey)
     private val aead = VaultCrypto.syncKey(masterKey).let { key -> AesGcmJce(key).also { key.fill(0) } }
-    private val context get() = "${VaultCrypto.SYNC}|$vaultId".toByteArray()
+
+    /** Inclui as cópias da chave: ninguém consegue trocá-las no Drive sem que os aparelhos notem. */
+    private fun context(keysJson: String) = "${VaultCrypto.SYNC}|$vaultId|$keysJson".toByteArray()
 
     fun fileName(deviceId: String) = "$PREFIX$vaultId-$deviceId.json"
     fun isOurs(fileName: String) = fileName.startsWith("$PREFIX$vaultId-")
 
     /** A digital fica de fora: ela só vale neste aparelho. */
-    fun seal(snapshot: Snapshot, keys: KeyFile) =
-        SyncFile(vaultId, keys.withBiometric(null), aead.encrypt(snapshot.toJson().toByteArray(), context))
+    fun seal(snapshot: Snapshot, keys: KeyFile): SyncFile {
+        val keysJson = keys.withBiometric(null).toJson()
+        return SyncFile(vaultId, keysJson, aead.encrypt(snapshot.toJson().toByteArray(), context(keysJson)))
+    }
 
     /** Lança GeneralSecurityException se o arquivo foi alterado ou é de outro cofre. */
-    fun open(file: SyncFile): Snapshot = Snapshot.parse(aead.decrypt(file.data, context).decodeToString())
+    fun open(file: SyncFile): Snapshot = Snapshot.parse(aead.decrypt(file.data, context(file.keysJson)).decodeToString())
 
     private companion object {
         const val PREFIX = "vault-"

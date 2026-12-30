@@ -1,4 +1,13 @@
 <resources>
+    <string name="change_password">Alterar senha mestra</string>
+    <string name="change_password_body">Abre o cofre quando a digital não funciona ou em um celular novo. Depois da troca, a antiga deixa de valer, também nos celulares sincronizados.</string>
+    <string name="new_master_password">Nova senha mestra</string>
+    <string name="password_changed">Senha mestra salva.</string>
+    <string name="autofill_create">Criar uma senha forte</string>
+    <string name="generate">Gerar senha forte</string>
+    <string name="generate_again">Gerar outra</string>
+    <string name="save_and_fill">Salvar e preencher</string>
+    <string name="accounts">%1$d contas</string>
     <string name="sync_title">Sincronizar com o Google Drive</string>
     <string name="sync_body">Guarda uma cópia criptografada em uma pasta escondida do seu Drive, para usar em outros celulares ou recuperar o cofre. Só este app enxerga a pasta, e o Google não consegue ler as senhas.</string>
     <string name="sync_password_strength">Quem entrar na sua conta do Google poderia levar a cópia e tentar adivinhar a senha mestra. Se você usa uma, prefira uma frase longa.</string>
@@ -12,8 +21,8 @@
     <string name="sync_conflict_suffix">" (outra versão)"</string>
     <string name="sync_offline">Sem conexão com o Google. Confira a internet e tente de novo.</string>
     <string name="sync_failed">A sincronização não funcionou. Suas senhas continuam neste celular.</string>
-    <string name="sync_google_failed">O Google não liberou o acesso (código %1$d). Confira se o Google Play Services está atualizado.</string>
-    <string name="sync_drive_failed">O Google Drive respondeu com um erro (código %1$d). Tente mais tarde.</string>
+    <string name="sync_google_failed">O Google não liberou o acesso (código %1$s). Confira se o Google Play Services está atualizado e se este app está cadastrado no Google Cloud.</string>
+    <string name="sync_drive_failed">O Google Drive respondeu com um erro (código %1$s). Tente mais tarde.</string>
     <string name="sync_needs_access">O Google precisa da sua autorização de novo. Toque em “Sincronizar agora”.</string>
     <string name="sync_other_vault">Este Drive já tem outro cofre, e os dois não podem ser juntados. Use outra conta do Google ou apague o que está no Drive.</string>
     <string name="sync_deleted_elsewhere">O cofre foi apagado do Drive, então este celular parou de sincronizar. Suas senhas continuam aqui.</string>

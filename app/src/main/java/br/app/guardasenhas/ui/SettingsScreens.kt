@@ -31,11 +31,11 @@ fun SettingsScreen(
     onImport: (Uri) -> Unit,
     onApproveExport: (then: () -> Unit) -> Unit,
     onExport: (Uri?) -> Unit,
-    sync: @Composable () -> Unit,
+    security: @Composable () -> Unit,
 ) = Page(stringResource(R.string.settings), onBack) {
     MessageText(message)
     AutofillSection()
-    sync()
+    security()
 
     val open = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { if (it != null) onImport(it) }
     val create = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/csv"), onExport)
@@ -60,6 +60,12 @@ fun SettingsScreen(
         dismissButton = { TextButton({ confirmExport = false }) { Text(stringResource(R.string.cancel)) } },
     )
 }
+
+@Composable
+fun ChangePasswordSection(hasPassword: Boolean, onChange: () -> Unit) =
+    Section(R.drawable.ic_key, stringResource(R.string.master_password), stringResource(R.string.change_password_body)) {
+        AppButton(stringResource(if (hasPassword) R.string.change_password else R.string.new_password_title), onChange)
+    }
 
 @Composable
 private fun AutofillSection() {

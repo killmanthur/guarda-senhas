@@ -12,6 +12,8 @@ class KeyFile(val recovery: ByteArray?, val password: PasswordCopy?, val biometr
 
     class Biometric(val iv: ByteArray, val wrapped: ByteArray)
 
+    fun withPassword(password: PasswordCopy) = KeyFile(recovery, password, biometric)
+
     fun withBiometric(biometric: Biometric?) = KeyFile(recovery, password, biometric)
 
     fun toJson(): String = JSONObject().apply {
@@ -21,7 +23,8 @@ class KeyFile(val recovery: ByteArray?, val password: PasswordCopy?, val biometr
             put(
                 "password",
                 JSONObject().put("kdf", ARGON2ID).put("salt", encode(it.salt)).put("memoryKb", it.memoryKb)
-                    .put("passes", it.passes).put("lanes", it.lanes).put("wrapped", encode(it.wrapped)),
+                    .put("passes", it.passes).put("lanes", it.lanes).put("wrapped", encode(it.wrapped))
+                    .put("changedAt", it.changedAt),
             )
         }
         biometric?.let {
@@ -45,7 +48,7 @@ class KeyFile(val recovery: ByteArray?, val password: PasswordCopy?, val biometr
                     require(it.getInt("memoryKb") <= 1024 * 1024 && it.getInt("passes") <= 100)
                     PasswordCopy(
                         decode(it.getString("salt")), it.getInt("memoryKb"), it.getInt("passes"), it.getInt("lanes"),
-                        decode(it.getString("wrapped")),
+                        decode(it.getString("wrapped")), it.optLong("changedAt"),
                     )
                 },
                 biometric = root.optJSONObject("biometric")?.let {

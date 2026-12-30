@@ -11,7 +11,11 @@ import android.net.Uri
 import android.os.SystemClock
 import android.provider.DocumentsContract
 import android.util.Log
+import android.widget.Toast
 import androidx.annotation.StringRes
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
@@ -22,6 +26,7 @@ import br.app.guardasenhas.crypto.BiometricKey
 import br.app.guardasenhas.crypto.Bip39
 import br.app.guardasenhas.crypto.DecodedWords
 import br.app.guardasenhas.crypto.MasterPassword
+import br.app.guardasenhas.crypto.PasswordGenerator
 import br.app.guardasenhas.crypto.VaultCrypto
 import br.app.guardasenhas.crypto.WordList
 import br.app.guardasenhas.csv.ChromeCsv
@@ -96,6 +101,9 @@ sealed interface Screen {
     /** Escolher a senha para outro app. [matching] são as que parecem ser dele. */
     class Pick(val requester: Requester, val matching: List<Entry>) : Screen
     data object Settings : Screen
+
+    /** Trocar a senha mestra, ou criar uma se o cofre só tem palavras. */
+    data object ChangePassword : Screen
     class DeleteFromDrive(val done: Boolean = false) : Screen
     class ImportPreview(val file: Uri, val plan: ImportPlan) : Screen
 
@@ -133,6 +141,14 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     /** Preenchido só quando outro app pediu ou enviou uma senha. */
     var request: AutofillRequest? = null
 
+    /** A pessoa fechou o pedido de digital: quer abrir de outro jeito. */
+    var fingerprintDeclined by mutableStateOf(false)
+        private set
+
+    /** A senha de [outcome] acabou de ser criada para um cadastro. */
+    var created = false
+        private set
+
     private val _outcome = MutableStateFlow<Entry?>(null)
 
     /** A senha escolhida ou guardada para [request]. */
@@ -150,6 +166,11 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     private var syncJob: Job? = null
     private var syncAgain = false
+
+    var hasPassword = false
+        private set
+    var hasWords = false
+        private set
 
     private var exportApproved = false
     private var database: VaultDatabase? = null
@@ -227,10 +248,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun choosePassword(activity: Activity, screen: Screen.NewPassword, password: String, repeated: String) {
-        if (password.length < MasterPassword.MIN_LENGTH) {
-            return say(R.string.password_too_short, MasterPassword.MIN_LENGTH)
-        }
-        if (password != repeated) return say(R.string.password_mismatch)
+        if (!checkNewPassword(password, repeated)) return
         run(R.string.create_failed) {
             newPassword = password
             if (screen.wordCount != null) showNewWords(activity, screen.wordCount) else createVault(activity)
@@ -299,7 +317,11 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             go(withContext(Dispatchers.IO) { lockedScreen(fingerprintWorks = false, askNow = false) })
             return@run
         }
-        val released = fingerprint(activity, cipher, R.string.prompt_unlock) ?: return@run
+        val released = fingerprint(activity, cipher, R.string.prompt_unlock)
+        if (released == null) {
+            fingerprintDeclined = true
+            return@run
+        }
         showEntries(withContext(Dispatchers.IO) { vault.unlockWithBiometric(released) })
     }
 
@@ -436,6 +458,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     private suspend fun showEntries(opened: VaultDatabase) {
         database = opened
+        readUnlockOptions()
         watchIdle()
         entriesJob?.cancel()
         entriesJob = viewModelScope.launch {
@@ -448,15 +471,20 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 go(resume ?: Screen.Entries)
                 resume = null
             }
-            is AutofillRequest.Fill -> {
+            is AutofillRequest.Fill -> if (request.create) createForRequest() else {
                 val matching = matching(opened, request.requester)
                 // Uma só, e certa: a digital já foi a confirmação.
                 if (matching.size == 1) _outcome.value = matching.single()
                 else go(Screen.Pick(request.requester, matching))
             }
             is AutofillRequest.Save -> {
-                val known = matching(opened, request.requester).find { it.username == request.username }
-                go(Screen.Edit(known?.copy(password = request.password) ?: draft(request), isNew = known == null))
+                val matching = matching(opened, request.requester)
+                val known = matching.find { it.username == request.username }
+                    // Criada agora há pouco no cadastro: o Android não diz ali qual usuário foi digitado, só no envio.
+                    ?: matching.find { it.username.isEmpty() && it.password == request.password }
+                val entry = known?.copy(username = request.username, password = request.password)
+                    ?: draft(request.requester, request.username, request.password)
+                go(Screen.Edit(entry, isNew = known == null))
             }
         }
     }
@@ -466,13 +494,20 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         return opened.entries().all().first().filter { requester.matches(it, links) }
     }
 
-    private fun draft(request: AutofillRequest.Save): Entry {
+    /** Um cadastro em outro app ou site: sorteia a senha e mostra para salvar. */
+    fun createForRequest() {
+        val request = request as AutofillRequest.Fill
+        created = true
+        go(Screen.Edit(draft(request.requester, username = "", PasswordGenerator.generate()), isNew = true))
+    }
+
+    private fun draft(requester: Requester, username: String, password: String): Entry {
         val now = System.currentTimeMillis()
-        val host = request.requester.host
+        val host = requester.host
         return Entry(
-            title = host?.let(::hostOf) ?: request.requester.label,
+            title = host?.let(::hostOf) ?: requester.label,
             site = host.orEmpty(),
-            username = request.username, password = request.password, notes = "",
+            username = username, password = password, notes = "",
             createdAt = now, updatedAt = now,
         )
     }
@@ -537,14 +572,17 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     /** A digital, pedida de novo com o cofre já aberto, para o que não tem volta. */
     private suspend fun approved(activity: Activity, @StringRes title: Int): Boolean {
-        val cipher = withContext(Dispatchers.IO) { vault.biometricIv()?.let(BiometricKey::decryptCipher) }
-        if (cipher == null) {
-            say(R.string.needs_fingerprint)
-            return false
-        }
+        val cipher = biometricCipher() ?: return false
         val released = fingerprint(activity, cipher, title) ?: return false
         withContext(Dispatchers.IO) { vault.verifyBiometric(released) }
         return true
+    }
+
+    /** Nulo, com o aviso na tela, se a digital não abre mais este cofre. */
+    private suspend fun biometricCipher(): Cipher? {
+        val cipher = withContext(Dispatchers.IO) { vault.biometricIv()?.let(BiometricKey::decryptCipher) }
+        if (cipher == null) say(R.string.needs_fingerprint)
+        return cipher
     }
 
     fun export(file: Uri?) {
@@ -593,6 +631,33 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         DocumentsContract.deleteDocument(resolver, file)
     } catch (_: Exception) {
         false
+    }
+
+    // --- Senha mestra ---
+
+    fun changePassword(activity: Activity, password: String, repeated: String) {
+        if (!checkNewPassword(password, repeated)) return
+        run(R.string.save_failed) {
+            val cipher = biometricCipher() ?: return@run
+            val released = fingerprint(activity, cipher, R.string.change_password) ?: return@run
+            working { vault.changePassword(released, password) }
+            readUnlockOptions()
+            go(Screen.Settings)
+            Toast.makeText(getApplication(), R.string.password_changed, Toast.LENGTH_LONG).show()
+            startSync()
+        }
+    }
+
+    private fun checkNewPassword(password: String, repeated: String): Boolean {
+        if (password.length < MasterPassword.MIN_LENGTH) say(R.string.password_too_short, MasterPassword.MIN_LENGTH)
+        else if (password != repeated) say(R.string.password_mismatch)
+        else return true
+        return false
+    }
+
+    private suspend fun readUnlockOptions() = withContext(Dispatchers.IO) {
+        hasPassword = vault.hasPassword()
+        hasWords = vault.hasRecovery()
     }
 
     // --- Google Drive ---
@@ -720,7 +785,14 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             val suffix = getApplication<Application>().getString(R.string.sync_conflict_suffix)
             val result = withDrive(ask = false) { sync ->
                 // Trocar uma senha enquanto ela é editada faria a edição passar por cima do que chegou.
-                sync.run(dao, vault.syncCrypto(), keys, suffix) { _screen.first { it !is Screen.Edit } }
+                sync.run(
+                    dao, vault.syncCrypto(), keys, suffix,
+                    onNewPassword = {
+                        withContext(Dispatchers.IO) { vault.adoptPassword(it) }
+                        readUnlockOptions()
+                    },
+                    beforeMerge = { _screen.first { it !is Screen.Edit } },
+                )
             }
             problem = when (result) {
                 null -> Message.Resource(R.string.sync_needs_access)
@@ -737,8 +809,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     private fun driveProblem(e: Exception): Message.Resource? = when (e) {
-        is GoogleException -> Message.Resource(R.string.sync_google_failed, e.code)
-        is DriveException -> Message.Resource(R.string.sync_drive_failed, e.status)
+        is GoogleException -> Message.Resource(R.string.sync_google_failed, e.summary)
+        is DriveException -> Message.Resource(R.string.sync_drive_failed, e.summary)
         is IOException -> if (e.javaClass.name.startsWith("java.net") || e is javax.net.ssl.SSLException) {
             Message.Resource(R.string.sync_offline)
         } else null
@@ -784,6 +856,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     // --- Navegação ---
 
     fun openSettings() = go(Screen.Settings)
+    fun openChangePassword() = go(Screen.ChangePassword)
     fun openDeleteFromDrive() = go(Screen.DeleteFromDrive())
 
     fun openDetails(id: String) = go(Screen.Details(id))
@@ -814,7 +887,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 go(if (current.isNew || current.entry == null) Screen.Entries else Screen.Details(current.entry.id))
             }
             Screen.Settings -> go(Screen.Entries)
-            is Screen.ImportPreview, is Screen.FileLeft, is Screen.DeleteFromDrive -> go(Screen.Settings)
+            is Screen.ImportPreview, is Screen.FileLeft, is Screen.DeleteFromDrive, Screen.ChangePassword ->
+                go(Screen.Settings)
             else -> Unit
         }
     }

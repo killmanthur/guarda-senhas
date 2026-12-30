@@ -3,4 +3,14 @@
     <style name="Theme.GuardaSenhas" parent="android:Theme.Material.NoActionBar">
         <item name="android:windowBackground">#1F1F1F</item>
     </style>
+
+    <!--
+        Transparente: a tela de baixo continua visível. Coberta por inteiro, uma página se considera escondida, e pode
+        interromper o que estava fazendo, como a verificação de robôs.
+    -->
+    <style name="Theme.GuardaSenhas.Overlay">
+        <item name="android:windowIsTranslucent">true</item>
+        <item name="android:windowBackground">@android:color/transparent</item>
+        <item name="android:backgroundDimEnabled">true</item>
+    </style>
 </resources>

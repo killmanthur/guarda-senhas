@@ -12,8 +12,8 @@
 
 > [!WARNING]
 > **En desarrollo.** La sincronización con Google Drive viene desactivada. Sin ella, si desinstalas la app, borras sus datos o
-> pierdes el teléfono, las contraseñas se pierden, **incluso con la contraseña maestra o las palabras de recuperación**. Y aún no
-> se probó con una cuenta real: no dejes aquí la única copia de una contraseña.
+> pierdes el teléfono, las contraseñas se pierden, **incluso con la contraseña maestra o las palabras de recuperación**. Y es
+> muy reciente: no dejes aquí la única copia de una contraseña.
 
 ## Lo que ya funciona
 
@@ -27,6 +27,7 @@
 - Se bloquea sola tras 2 minutos sin uso o en cuanto se apaga la pantalla del teléfono.
 - Copiar la contraseña, con limpieza del portapapeles en unos 30 segundos.
 - Completar y guardar inicios de sesión de otras apps y sitios (Autofill), siempre con la huella, la contraseña maestra o las palabras.
+- Crear una contraseña segura al registrarte en un sitio o app: se guarda y se completa al momento.
 - Importar el CSV de contraseñas de Chrome y exportar en el mismo formato. Exportar pide la huella.
 
 ## Próximos pasos
@@ -41,7 +42,7 @@ Los códigos 2FA quedan fuera a propósito: junto a las contraseñas dejarían d
 - Una **clave maestra** aleatoria de 256 bits nunca se guarda en claro. El dispositivo guarda copias cifradas (AES-GCM): una que
   solo abre la huella, con Android Keystore, y otras que solo abren la contraseña maestra (Argon2id) o las palabras (HKDF-SHA256).
 - Argon2id (64 MiB, 3 pasadas) hace lento y caro adivinar la contraseña maestra, pero su fuerza depende de ti: prefiere una
-  frase larga. El mínimo es de 12 caracteres.
+  frase larga. El mínimo es de 11 caracteres.
 - Las contraseñas están en una base Room cifrada por [SQLCipher](https://www.zetetic.net/sqlcipher/), con una clave derivada de la maestra.
 - Las palabras siguen el [BIP-39](https://github.com/bitcoin/bips/blob/master/bip-0039.mediawiki) y no se guardan en ningún lugar.
 - Si alguien registra una huella nueva en el teléfono, Android destruye la clave de la huella. La bóveda solo se abre con la
@@ -72,12 +73,14 @@ El **CSV no tiene ninguna protección**: quien abra el archivo ve todas las cont
   contraseña maestra o las palabras. Google ve el tamaño de los archivos y cuándo cambian, no el contenido.
 - **Quien entre en tu cuenta de Google puede copiar esos archivos e intentar adivinar la contraseña maestra** todo el tiempo que
   quiera. Argon2id lo frena, pero lo que protege de verdad es una frase larga. Las palabras de recuperación no se pueden adivinar.
+- Cambiar la contraseña maestra actualiza todos los archivos de la bóveda en Drive, pero quien ya había copiado uno aún puede
+  probar la anterior en esa copia: la clave de la bóveda sigue siendo la misma.
 - Cada teléfono escribe solo su propio archivo y lee los de los demás. Vale la versión más nueva de cada contraseña; si la misma
   cambió en dos teléfonos, quedan las dos, una con "(otra versión)" en el nombre.
 - Sincroniza al abrir la bóveda y con cada cambio. Una contraseña guardada con el autocompletado va la próxima vez que abras la app.
   La elección de qué contraseña usa cada app no se sincroniza.
 - Borrar del Drive pide la huella y escribir "eliminar". Los demás teléfonos lo notan, dejan de sincronizar y conservan las suyas.
-- Todo se probó con un Drive simulado, todavía no con una cuenta real de Google.
+- Ya funcionó en un teléfono con una cuenta real de Google; con dos teléfonos a la vez solo se probó con un Drive simulado.
 
 ## Compilar
 

@@ -51,6 +51,8 @@ class LoginForm<T>(
     val password: FormField<T>?,
     /** Cadastro ou troca de senha: serve para guardar, nunca para preencher com a senha antiga. */
     val newPassword: FormField<T>?,
+    /** Onde vai uma senha recém-criada: a senha e, se houver, o "repita a senha". */
+    val toCreate: List<FormField<T>> = emptyList(),
 ) {
     val domain: String? get() = (password ?: newPassword ?: username)?.domain
 
@@ -66,7 +68,11 @@ class LoginForm<T>(
             val before = fields.takeWhile { it !== anchor }.filter { it.domain == anchor.domain }
             val username = before.findLast { it.kind == FormField.Kind.USERNAME }
                 ?: before.findLast { it.kind == FormField.Kind.TEXT }
-            return LoginForm(username, password, newPassword?.takeIf { it.domain == anchor.domain })
+            val sameSite = fields.filter { it.domain == anchor.domain }
+            // Com a senha atual e a nova na tela, é uma troca: criar outra conta só confundiria.
+            val toCreate = sameSite.filter { it.kind == FormField.Kind.NEW_PASSWORD }.takeIf { password == null }
+                ?: sameSite.filter { it.kind == FormField.Kind.PASSWORD }.takeIf { newPassword == null }
+            return LoginForm(username, password, newPassword?.takeIf { it.domain == anchor.domain }, toCreate.orEmpty())
         }
     }
 }

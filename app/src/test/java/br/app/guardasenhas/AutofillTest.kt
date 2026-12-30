@@ -5,6 +5,7 @@ import br.app.guardasenhas.autofill.LoginForm
 import br.app.guardasenhas.autofill.Requester
 import br.app.guardasenhas.autofill.hostOf
 import br.app.guardasenhas.autofill.sameSite
+import br.app.guardasenhas.crypto.PasswordGenerator
 import br.app.guardasenhas.vault.AppLink
 import br.app.guardasenhas.vault.Entry
 import org.junit.Assert.assertEquals
@@ -56,6 +57,31 @@ class AutofillTest {
         )!!
         assertNull(signUp.password)
         assertEquals("nova", signUp.newPassword?.id)
+    }
+
+    @Test
+    fun createsPasswordsOnlyWhereTheyBelong() {
+        fun ids(vararg fields: FormField<String>) = form(*fields)!!.toCreate.map { it.id }
+        fun new(id: String, domain: String = "a.com") =
+            FormField(id, hints = listOf("new-password"), htmlType = "password", domain = domain)
+        fun plain(id: String) = FormField(id, htmlType = "password", domain = "a.com")
+
+        // O "repita a senha" recebe a mesma; o quadro de outro site, nada.
+        assertEquals(listOf("nova", "repita"), ids(new("nova"), new("repita"), new("anuncio", "b.com")))
+        assertEquals(listOf("senha", "repita"), ids(plain("senha"), plain("repita")))
+        // Troca de senha: a atual não pode ser trocada pela nova.
+        assertEquals(emptyList<String>(), ids(plain("atual"), new("nova")))
+    }
+
+    @Test
+    fun generatedPasswordsHaveEveryKindOfCharacter() {
+        val passwords = List(500) { PasswordGenerator.generate() }
+        assertEquals(500, passwords.toSet().size)
+        for (password in passwords) {
+            assertEquals(PasswordGenerator.LENGTH, password.length)
+            assertTrue(password.any { it.isLowerCase() } && password.any { it.isUpperCase() })
+            assertTrue(password.any { it.isDigit() } && password.any { !it.isLetterOrDigit() })
+        }
     }
 
     @Test

@@ -16,8 +16,8 @@
 
 > [!WARNING]
 > **Em desenvolvimento.** A sincronização com o Google Drive vem desativada. Sem ela, se você desinstalar o app, limpar os dados
-> dele ou perder o celular, as senhas se perdem, **mesmo com a senha mestra ou as palavras de recuperação**. E ela ainda não foi
-> testada com uma conta de verdade: não deixe aqui a única cópia de uma senha.
+> dele ou perder o celular, as senhas se perdem, **mesmo com a senha mestra ou as palavras de recuperação**. E ela é muito
+> recente: não deixe aqui a única cópia de uma senha.
 
 ## O que já funciona
 
@@ -31,6 +31,7 @@
 - Trancar sozinho após 2 minutos sem uso ou assim que a tela do celular apaga.
 - Copiar a senha, com limpeza da área de transferência em cerca de 30 segundos.
 - Preencher e guardar logins de outros apps e sites (Autofill), sempre com a digital, a senha mestra ou as palavras.
+- Criar uma senha forte ao se cadastrar em um site ou app: ela é guardada e preenchida na hora.
 - Importar o CSV de senhas do Chrome, e exportar no mesmo formato. Exportar pede a digital.
 
 ## Próximos passos
@@ -56,7 +57,7 @@ flowchart LR
 - Uma **chave mestra** de 256 bits é sorteada na criação e nunca é guardada aberta. O aparelho guarda cópias cifradas
   dela: uma só a digital abre; as outras, só a senha mestra ou só as palavras.
 - A senha mestra passa pelo Argon2id (64 MiB, 3 passadas), que torna lento e caro tentar adivinhá-la. Mesmo assim, a força
-  dela depende de você: prefira uma frase longa. O mínimo é de 12 caracteres.
+  dela depende de você: prefira uma frase longa. O mínimo é de 11 caracteres.
 - As senhas ficam em um banco Room cifrado pelo [SQLCipher](https://www.zetetic.net/sqlcipher/), com uma chave derivada da mestra.
 - As palavras seguem o [BIP-39](https://github.com/bitcoin/bips/blob/master/bip-0039.mediawiki). Elas não ficam salvas em lugar nenhum.
 - Se alguém cadastrar uma digital nova no celular, o Android destrói a chave da digital. O cofre passa a abrir só com a
@@ -87,12 +88,15 @@ O **CSV não tem proteção nenhuma**: quem abrir o arquivo vê todas as senhas.
   mestra ou as palavras abrem. O Google vê o tamanho dos arquivos e quando mudam, mas não o conteúdo.
 - **Quem entrar na sua conta do Google pode copiar esses arquivos e tentar adivinhar a senha mestra** pelo tempo que quiser. O
   Argon2id atrapalha, mas o que protege mesmo é uma frase longa. As palavras de recuperação não dá para adivinhar.
+- Trocar a senha mestra atualiza todos os arquivos do cofre no Drive, mas quem já tinha copiado um deles antes ainda pode
+  tentar a senha antiga naquela cópia: a chave do cofre continua a mesma.
 - Cada celular escreve só o próprio arquivo e lê os dos outros. Vale a versão mais nova de cada senha; se a mesma senha mudou em
   dois celulares, ficam as duas, uma com "(outra versão)" no nome.
 - Sincroniza ao abrir o cofre e a cada mudança. Uma senha guardada pelo preenchimento automático vai na próxima vez que você
   abrir o app. A escolha de qual senha vale para cada app não é sincronizada.
 - Apagar do Drive pede a digital e digitar "deletar". Os outros celulares notam, param de sincronizar e mantêm as senhas deles.
-- Tudo foi testado com um Drive de mentira, ainda não com uma conta do Google de verdade.
+- Já funcionou em um celular com uma conta do Google de verdade; com dois celulares ao mesmo tempo, só foi testado com um Drive de
+  mentira.
 
 ## Compilar
 

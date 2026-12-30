@@ -15,6 +15,7 @@ import androidx.lifecycle.lifecycleScope
 import br.app.guardasenhas.VaultActivity
 import br.app.guardasenhas.ui.App
 import br.app.guardasenhas.ui.AppTheme
+import br.app.guardasenhas.ui.Overlay
 import br.app.guardasenhas.vault.Entry
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
@@ -25,7 +26,8 @@ import java.util.concurrent.atomic.AtomicInteger
 sealed interface AutofillRequest {
     val requester: Requester
 
-    class Fill(override val requester: Requester) : AutofillRequest
+    /** [create]: a pessoa pediu uma senha nova. */
+    class Fill(override val requester: Requester, val create: Boolean) : AutofillRequest
     class Save(override val requester: Requester, val username: String, val password: String) : AutofillRequest
 }
 
@@ -39,14 +41,16 @@ class AutofillActivity : VaultActivity() {
             if (model.request is AutofillRequest.Fill) returnEntry(entry)
             finish()
         }
-        setContent { AppTheme { App(model, onLeave = ::finish) } }
+        setContent { AppTheme { Overlay(model) { App(model, onLeave = ::finish) } } }
     }
 
     private fun readRequest(): AutofillRequest? {
         val requester = requester(
             this, intent.getStringExtra(PACKAGE) ?: return null, intent.getStringExtra(HOST), intent.getStringExtra(SCHEME),
         )
-        val saveToken = intent.getStringExtra(SAVE) ?: return AutofillRequest.Fill(requester)
+        val saveToken = intent.getStringExtra(SAVE) ?: return AutofillRequest.Fill(
+            requester, intent.getBooleanExtra(CREATE, false),
+        )
         val (_, username, password) = pendingSave?.takeIf { it.token == saveToken } ?: return null
         pendingSave = null
         return AutofillRequest.Save(requester, username, password)
@@ -55,8 +59,14 @@ class AutofillActivity : VaultActivity() {
     @Suppress("DEPRECATION") // Vale para a resposta autenticada; o substituto só existe no Android 13+.
     private fun returnEntry(entry: Entry) {
         val dataset = Dataset.Builder()
-        id(USERNAME)?.let { dataset.setValue(it, AutofillValue.forText(entry.username)) }
-        id(PASSWORD)?.let { dataset.setValue(it, AutofillValue.forText(entry.password)) }
+        // Vazio, apagaria o que a pessoa já digitou.
+        if (entry.username.isNotEmpty()) id(USERNAME)?.let { dataset.setValue(it, AutofillValue.forText(entry.username)) }
+        val passwords = if (model.created) {
+            IntentCompat.getParcelableArrayListExtra(intent, NEW_PASSWORDS, AutofillId::class.java).orEmpty()
+        } else {
+            listOfNotNull(id(PASSWORD))
+        }
+        passwords.forEach { dataset.setValue(it, AutofillValue.forText(entry.password)) }
         setResult(RESULT_OK, Intent().putExtra(AutofillManager.EXTRA_AUTHENTICATION_RESULT, dataset.build()))
     }
 
@@ -70,6 +80,8 @@ class AutofillActivity : VaultActivity() {
         private const val SCHEME = "scheme"
         private const val USERNAME = "username"
         private const val PASSWORD = "password"
+        private const val NEW_PASSWORDS = "new_passwords"
+        private const val CREATE = "create"
         private const val SAVE = "save"
         private val requestCodes = AtomicInteger()
 
@@ -78,9 +90,12 @@ class AutofillActivity : VaultActivity() {
 
         fun fillIntent(
             context: Context, packageName: String, host: String?, scheme: String?, username: AutofillId?, password: AutofillId?,
+            newPasswords: List<AutofillId>, create: Boolean,
         ): IntentSender = sender(
             context,
-            intent(context, packageName, host, scheme).putExtra(USERNAME, username).putExtra(PASSWORD, password),
+            intent(context, packageName, host, scheme).putExtra(USERNAME, username).putExtra(PASSWORD, password)
+                .putParcelableArrayListExtra(NEW_PASSWORDS, ArrayList(newPasswords))
+                .putExtra(CREATE, create),
         )
 
         fun saveIntent(

@@ -11,10 +11,12 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardOptions
@@ -27,13 +29,17 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.mutableStateSetOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -52,6 +58,7 @@ import br.app.guardasenhas.Message
 import br.app.guardasenhas.R
 import br.app.guardasenhas.Screen
 import br.app.guardasenhas.autofill.appPackageOf
+import br.app.guardasenhas.crypto.PasswordGenerator
 import br.app.guardasenhas.vault.Entry
 import java.util.UUID
 
@@ -61,6 +68,7 @@ fun EntriesScreen(
     entries: List<Entry>?,
     message: Message?,
     syncStopped: Boolean,
+    list: EntryListState,
     onLock: () -> Unit,
     onAdd: () -> Unit,
     onOpen: (Entry) -> Unit,
@@ -92,7 +100,7 @@ fun EntriesScreen(
             when {
                 entries == null -> Unit
                 entries.isEmpty() -> Notice(R.string.empty)
-                else -> EntryList(entries, onOpen, onCopy = {
+                else -> EntryList(entries, onOpen, list, onCopy = {
                     Clipboard.copyPassword(context, it.password)
                     // Do Android 13 em diante, o próprio sistema mostra que copiou.
                     if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
@@ -104,33 +112,70 @@ fun EntriesScreen(
     }
 }
 
-/** Busca e lista. [header] rola junto, acima das senhas. */
+private const val SEARCH = "search"
+
+/** Busca, rolagem e sites abertos, para a lista estar igual quando a pessoa volta dos detalhes. */
+class EntryListState {
+    var query by mutableStateOf("")
+    val expanded = mutableStateSetOf<String>()
+    val scroll = LazyListState()
+}
+
+/** Busca e lista. [header] rola junto, acima das senhas; a busca para no topo, sempre à mão. */
 @Composable
 private fun EntryList(
     entries: List<Entry>,
     onOpen: (Entry) -> Unit,
+    state: EntryListState = remember { EntryListState() },
     onCopy: ((Entry) -> Unit)? = null,
     header: LazyListScope.() -> Unit = {},
 ) {
-    var query by remember { mutableStateOf("") }
+    val query = state.query.trim()
+    // Só pelo site: o mesmo e-mail costuma estar em quase todas as senhas.
     val found = entries.filter { entry ->
-        listOf(entry.title, entry.site, entry.username).any { it.contains(query.trim(), ignoreCase = true) }
+        listOf(entry.title, displaySite(entry.site)).any { it.contains(query, ignoreCase = true) }
     }
+    val groups = remember(entries) { groupBySite(entries) }
     // Espaço no fim para o botão + não cobrir a última senha.
-    LazyColumn(contentPadding = PaddingValues(bottom = 88.dp)) {
+    LazyColumn(state = state.scroll, contentPadding = PaddingValues(bottom = 88.dp)) {
         header()
-        item {
-            OutlinedTextField(
-                value = query,
-                onValueChange = { query = it },
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
-                placeholder = { Text(stringResource(R.string.search)) },
-                leadingIcon = { Icon(painterResource(R.drawable.ic_search), null) },
-                singleLine = true,
-            )
+        stickyHeader(SEARCH) {
+            // Com fundo, para as senhas passarem por baixo.
+            Surface(color = MaterialTheme.colorScheme.background) {
+                OutlinedTextField(
+                    value = state.query,
+                    onValueChange = { typed ->
+                        state.query = typed
+                        // Os resultados começam logo abaixo da busca, mesmo se a lista já estava rolada.
+                        state.scroll.layoutInfo.visibleItemsInfo.find { it.key == SEARCH }
+                            ?.let { state.scroll.requestScrollToItem(it.index) }
+                    },
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+                    placeholder = { Text(stringResource(R.string.search)) },
+                    leadingIcon = { Icon(painterResource(R.drawable.ic_search), null) },
+                    singleLine = true,
+                )
+            }
         }
         if (found.isEmpty()) item { Notice(R.string.no_results) }
-        items(found, key = { it.id }) { EntryRow(it, onOpen, onCopy, isLast = it === found.last()) }
+        // Quem busca quer ver as contas, sem precisar abrir o site antes.
+        if (query.isNotEmpty()) {
+            items(found, key = { it.id }) { EntryRow(it, onOpen, onCopy, isLast = it === found.last()) }
+        } else for (group in groups) {
+            val isLast = group === groups.last()
+            val single = group.entries.singleOrNull()
+            if (single != null) {
+                item(single.id) { EntryRow(single, onOpen, onCopy, isLast) }
+                continue
+            }
+            val open = group.site in state.expanded
+            item("site:${group.site}") {
+                GroupRow(group, open, isLast) { if (!state.expanded.remove(group.site)) state.expanded.add(group.site) }
+            }
+            if (open) items(group.entries, key = { it.id }) {
+                AccountRow(it, group, onOpen, onCopy, isLast = isLast && it === group.entries.last())
+            }
+        }
     }
 }
 
@@ -158,13 +203,57 @@ private fun EntryRow(entry: Entry, onOpen: (Entry) -> Unit, onCopy: ((Entry) -> 
         if (!isLast) HorizontalDivider()
     }
 
+@Composable
+private fun GroupRow(group: EntryGroup, open: Boolean, isLast: Boolean, onToggle: () -> Unit) {
+    val action = stringResource(if (open) R.string.hide else R.string.show)
+    Column(Modifier.clickable(onClickLabel = action, onClick = onToggle).padding(horizontal = 16.dp)) {
+        Row(
+            Modifier.padding(vertical = 12.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            IconTile(iconOf(group.entries.first()))
+            Column(Modifier.weight(1f)) {
+                Text(group.title, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Muted(stringResource(R.string.accounts, group.entries.size))
+            }
+            Icon(
+                painterResource(if (open) R.drawable.ic_collapse else R.drawable.ic_expand), null,
+                Modifier.padding(12.dp), MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        if (!isLast || open) HorizontalDivider()
+    }
+}
+
+/** Uma conta dentro do site: o usuário vem primeiro, porque o nome do site já está acima. */
+@Composable
+private fun AccountRow(
+    entry: Entry, group: EntryGroup, onOpen: (Entry) -> Unit, onCopy: ((Entry) -> Unit)?, isLast: Boolean,
+) = Column(Modifier.clickable { onOpen(entry) }.padding(start = 72.dp, end = 16.dp)) {
+    Row(Modifier.heightIn(min = 56.dp), verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f).padding(vertical = 8.dp)) {
+            Text(entry.username.ifEmpty { entry.title }, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            if (entry.username.isNotEmpty() && entry.title != group.title) Muted(entry.title)
+        }
+        if (onCopy != null) ActionIcon(R.drawable.ic_copy, R.string.copy_password) { onCopy(entry) }
+    }
+    if (!isLast) HorizontalDivider()
+}
+
 /** Endereço de app do Chrome (android://certificado@pacote/) vira só o nome do pacote. */
 private fun displaySite(site: String) = appPackageOf(site) ?: site
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun PickScreen(state: Screen.Pick, entries: List<Entry>, message: Message?, onLeave: () -> Unit, onPick: (Entry) -> Unit) =
-    Scaffold(
+fun PickScreen(
+    state: Screen.Pick,
+    entries: List<Entry>,
+    message: Message?,
+    onLeave: () -> Unit,
+    onCreate: () -> Unit,
+    onPick: (Entry) -> Unit,
+) = Scaffold(
         topBar = {
             TopAppBar(
                 title = { Text(stringResource(R.string.pick_title)) },
@@ -188,6 +277,9 @@ fun PickScreen(state: Screen.Pick, entries: List<Entry>, message: Message?, onLe
                         } else {
                             Text(stringResource(R.string.pick_some, host ?: requester.label))
                         }
+                        if (state.matching.isEmpty() && (host == null || requester.hostIsTrusted)) AppButton(
+                            stringResource(R.string.autofill_create), onCreate, icon = R.drawable.ic_key,
+                        )
                     }
                 }
                 items(state.matching, key = { it.id }) { EntryRow(it, onPick, onCopy = null, isLast = it === state.matching.last()) }
@@ -284,6 +376,8 @@ private fun Value(label: Int, value: String, font: FontFamily? = null, actions: 
 fun EditScreen(
     entry: Entry?,
     isNew: Boolean,
+    /** A senha foi sorteada para um cadastro: salvar também a preenche lá. */
+    suggested: Boolean,
     message: Message?,
     onBack: () -> Unit,
     onChange: (Entry, isNew: Boolean) -> Unit,
@@ -295,6 +389,7 @@ fun EditScreen(
     var username by remember { mutableStateOf(entry?.username.orEmpty()) }
     var password by remember { mutableStateOf(entry?.password.orEmpty()) }
     var notes by remember { mutableStateOf(entry?.notes.orEmpty()) }
+    var generated by remember { mutableIntStateOf(if (suggested) 1 else 0) }
 
     fun typed(): Entry {
         val now = System.currentTimeMillis()
@@ -322,15 +417,26 @@ fun EditScreen(
         Field(R.string.field_title, title) { title = it }
         Field(R.string.field_site, site, KeyboardType.Uri) { site = it }
         Field(R.string.field_username, username, KeyboardType.Email) { username = it }
-        PasswordField(R.string.field_password, password) { password = it }
+        key(generated) { PasswordField(R.string.field_password, password, startVisible = generated > 0) { password = it } }
+        AppButton(
+            stringResource(if (suggested) R.string.generate_again else R.string.generate),
+            {
+                password = PasswordGenerator.generate()
+                generated++
+            },
+            kind = ButtonKind.SECONDARY, icon = R.drawable.ic_key,
+        )
+        if (suggested) AppButton(
+            stringResource(R.string.save_and_fill), { onSave(typed()) }, enabled = title.isNotBlank() && password.isNotEmpty(),
+        )
         Field(R.string.field_notes, notes, singleLine = false) { notes = it }
     }
 }
 
 /** Campo de senha com botão de mostrar. */
 @Composable
-fun PasswordField(label: Int, value: String, onChange: (String) -> Unit) {
-    var visible by remember { mutableStateOf(false) }
+fun PasswordField(label: Int, value: String, startVisible: Boolean = false, onChange: (String) -> Unit) {
+    var visible by remember { mutableStateOf(startVisible) }
     OutlinedTextField(
         value = value,
         onValueChange = onChange,

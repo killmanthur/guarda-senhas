@@ -1,5 +1,14 @@
 <resources>
     <string name="app_name" translatable="false">Guarda Senhas</string>
+    <string name="change_password">Change master password</string>
+    <string name="change_password_body">Opens the vault when the fingerprint does not work, or on a new phone. After a change, the old one stops working, also on your synced phones.</string>
+    <string name="new_master_password">New master password</string>
+    <string name="password_changed">Master password saved.</string>
+    <string name="autofill_create">Create a strong password</string>
+    <string name="generate">Generate a strong password</string>
+    <string name="generate_again">Generate another</string>
+    <string name="save_and_fill">Save and fill in</string>
+    <string name="accounts">%1$d accounts</string>
     <string name="sync_title">Google Drive sync</string>
     <string name="sync_body">Keeps an encrypted copy in a hidden folder of your Drive, to use on other phones or to get your vault back. Only this app sees the folder, and Google cannot read the passwords.</string>
     <string name="sync_password_strength">Whoever gets into your Google account could take the copy and try to guess the master password. If you use one, make it a long phrase.</string>
@@ -13,8 +22,8 @@
     <string name="sync_conflict_suffix">" (other version)"</string>
     <string name="sync_offline">No connection to Google. Check the internet and try again.</string>
     <string name="sync_failed">The sync did not work. Your passwords are still on this phone.</string>
-    <string name="sync_google_failed">Google did not allow the access (code %1$d). Check that Google Play Services is up to date.</string>
-    <string name="sync_drive_failed">Google Drive answered with an error (code %1$d). Try again later.</string>
+    <string name="sync_google_failed">Google did not allow the access (code %1$s). Check that Google Play Services is up to date and that this app is registered in Google Cloud.</string>
+    <string name="sync_drive_failed">Google Drive answered with an error (code %1$s). Try again later.</string>
     <string name="sync_needs_access">Google needs your permission again. Tap “Sync now”.</string>
     <string name="sync_other_vault">This Drive already has another vault, and the two cannot be joined. Use another Google account, or delete the one in the Drive.</string>
     <string name="sync_deleted_elsewhere">The vault was deleted from the Drive, so this phone stopped syncing. Your passwords are still here.</string>

@@ -3,6 +3,7 @@ package br.app.guardasenhas.vault
 import android.content.Context
 import android.util.AtomicFile
 import br.app.guardasenhas.crypto.MasterPassword
+import br.app.guardasenhas.crypto.PasswordCopy
 import br.app.guardasenhas.crypto.VaultCrypto
 import br.app.guardasenhas.sync.SyncCrypto
 import java.io.File
@@ -98,6 +99,28 @@ class Vault(private val context: Context) {
 
     fun setBiometric(masterKey: ByteArray, cipher: Cipher) =
         writeKeys(checkNotNull(readKeys()).withBiometric(wrap(masterKey, cipher)))
+
+    /**
+     * Troca a senha mestra, ou cria uma se o cofre só tinha palavras. A chave mestra continua a mesma: só a cópia
+     * dela muda, e a senha antiga deixa de abrir. [cipher] já liberado pela digital.
+     */
+    fun changePassword(cipher: Cipher, password: String) {
+        val keys = checkNotNull(readKeys())
+        val masterKey = cipher.doFinal(checkNotNull(keys.biometric).wrapped)
+        try {
+            // Sempre depois da anterior, mesmo com o relógio atrasado.
+            val now = maxOf(System.currentTimeMillis(), (keys.password?.changedAt ?: 0) + 1)
+            writeKeys(keys.withPassword(MasterPassword.wrap(masterKey, password, now)))
+        } finally {
+            masterKey.fill(0)
+        }
+    }
+
+    /** A senha mestra foi trocada em outro aparelho. */
+    fun adoptPassword(copy: PasswordCopy) {
+        val keys = checkNotNull(readKeys())
+        if (copy.changedAt > (keys.password?.changedAt ?: -1)) writeKeys(keys.withPassword(copy))
+    }
 
     private fun wrap(masterKey: ByteArray, cipher: Cipher) =
         KeyFile.Biometric(iv = cipher.iv, wrapped = cipher.doFinal(masterKey))

@@ -37,12 +37,17 @@ class GuardaAutofillService : AutofillService() {
         val offersFill = form.password != null || form.newPassword == null
         if (offersFill && fillable.isNotEmpty()) {
             val label = RemoteViews(packageName, R.layout.autofill_suggestion)
-            val intent = AutofillActivity.fillIntent(
-                this, structure.activityComponent.packageName, form.domain, schemeOf(structure),
-                form.username?.id, form.password?.id,
-            )
+            val intent = fillIntent(structure, form, create = false)
             val dataset = Dataset.Builder(label).setAuthentication(intent)
             fillable.forEach { dataset.setValue(it, null) }
+            response.addDataset(dataset.build())
+        }
+
+        if (!offersFill && form.toCreate.isNotEmpty()) {
+            val label = RemoteViews(packageName, R.layout.autofill_suggestion)
+            label.setTextViewText(R.id.action, getString(R.string.autofill_create))
+            val dataset = Dataset.Builder(label).setAuthentication(fillIntent(structure, form, create = true))
+            form.toCreate.forEach { dataset.setValue(it.id, null) }
             response.addDataset(dataset.build())
         }
 
@@ -60,6 +65,11 @@ class GuardaAutofillService : AutofillService() {
         }
         callback.onSuccess(response.build())
     }
+
+    private fun fillIntent(structure: AssistStructure, form: LoginForm<AutofillId>, create: Boolean) = AutofillActivity.fillIntent(
+        this, structure.activityComponent.packageName, form.domain, schemeOf(structure),
+        form.username?.id, form.password?.id, form.toCreate.map { it.id }, create,
+    )
 
     override fun onSaveRequest(request: SaveRequest, callback: SaveCallback) {
         val structure = request.fillContexts.last().structure
@@ -85,32 +95,6 @@ class GuardaAutofillService : AutofillService() {
 
     private fun ignores(structure: AssistStructure) = structure.activityComponent.packageName == packageName
 
-    private fun nodes(structure: AssistStructure) =
-        (0 until structure.windowNodeCount).map { structure.getWindowNodeAt(it).rootViewNode }
-
-    private fun fields(structure: AssistStructure): List<FormField<AutofillId>> = buildList {
-        fun visit(node: AssistStructure.ViewNode, parentDomain: String?) {
-            val domain = node.webDomain?.ifEmpty { null } ?: parentDomain
-            val id = node.autofillId
-            if (id != null && node.autofillType == View.AUTOFILL_TYPE_TEXT && node.visibility == View.VISIBLE) {
-                val html = node.htmlInfo?.attributes.orEmpty().associate { it.first.lowercase() to it.second.orEmpty() }
-                add(
-                    FormField(
-                        id = id,
-                        hints = node.autofillHints.orEmpty().toList() + listOfNotNull(html["autocomplete"]),
-                        htmlType = if (node.htmlInfo?.tag == "input") html["type"]?.lowercase() ?: "text" else null,
-                        name = listOfNotNull(node.idEntry, html["name"], html["id"]).joinToString(" "),
-                        inputType = node.inputType,
-                        domain = domain,
-                        value = node.autofillValue?.takeIf { it.isText }?.textValue?.toString(),
-                    ),
-                )
-            }
-            for (i in 0 until node.childCount) visit(node.getChildAt(i), domain)
-        }
-        nodes(structure).forEach { visit(it, null) }
-    }
-
     /** "http" se qualquer parte da tela veio sem https. */
     private fun schemeOf(structure: AssistStructure): String? {
         fun schemes(node: AssistStructure.ViewNode): List<String> =
@@ -118,4 +102,31 @@ class GuardaAutofillService : AutofillService() {
         val all = nodes(structure).flatMap(::schemes)
         return if ("http" in all) "http" else all.firstOrNull()
     }
+}
+
+private fun nodes(structure: AssistStructure) =
+    (0 until structure.windowNodeCount).map { structure.getWindowNodeAt(it).rootViewNode }
+
+/** Os campos de texto visíveis, na ordem da tela. */
+fun fields(structure: AssistStructure): List<FormField<AutofillId>> = buildList {
+    fun visit(node: AssistStructure.ViewNode, parentDomain: String?) {
+        val domain = node.webDomain?.ifEmpty { null } ?: parentDomain
+        val id = node.autofillId
+        if (id != null && node.autofillType == View.AUTOFILL_TYPE_TEXT && node.visibility == View.VISIBLE) {
+            val html = node.htmlInfo?.attributes.orEmpty().associate { it.first.lowercase() to it.second.orEmpty() }
+            add(
+                FormField(
+                    id = id,
+                    hints = node.autofillHints.orEmpty().toList() + listOfNotNull(html["autocomplete"]),
+                    htmlType = if (node.htmlInfo?.tag == "input") html["type"]?.lowercase() ?: "text" else null,
+                    name = listOfNotNull(node.idEntry, html["name"], html["id"]).joinToString(" "),
+                    inputType = node.inputType,
+                    domain = domain,
+                    value = node.autofillValue?.takeIf { it.isText }?.textValue?.toString(),
+                ),
+            )
+        }
+        for (i in 0 until node.childCount) visit(node.getChildAt(i), domain)
+    }
+    nodes(structure).forEach { visit(it, null) }
 }
