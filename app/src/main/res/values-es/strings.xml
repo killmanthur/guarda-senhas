@@ -22,7 +22,7 @@
     <string name="sync_offline">Sin conexión con Google. Revisa internet e inténtalo de nuevo.</string>
     <string name="sync_failed">La sincronización no funcionó. Tus contraseñas siguen en este teléfono.</string>
     <string name="sync_google_failed">Google no permitió el acceso (código %1$s). Comprueba que Google Play Services esté actualizado y que esta app esté registrada en Google Cloud.</string>
-    <string name="sync_drive_failed">Google Drive respondió con un error (código %1$d). Inténtalo más tarde.</string>
+    <string name="sync_drive_failed">Google Drive respondió con un error (código %1$s). Inténtalo más tarde.</string>
     <string name="sync_needs_access">Google necesita tu autorización de nuevo. Toca “Sincronizar ahora”.</string>
     <string name="sync_other_vault">Este Drive ya tiene otra bóveda, y no se pueden unir. Usa otra cuenta de Google o borra la que está en el Drive.</string>
     <string name="sync_deleted_elsewhere">La bóveda se borró del Drive, así que este teléfono dejó de sincronizar. Tus contraseñas siguen aquí.</string>

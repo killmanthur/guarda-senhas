@@ -23,7 +23,7 @@
     <string name="sync_offline">No connection to Google. Check the internet and try again.</string>
     <string name="sync_failed">The sync did not work. Your passwords are still on this phone.</string>
     <string name="sync_google_failed">Google did not allow the access (code %1$s). Check that Google Play Services is up to date and that this app is registered in Google Cloud.</string>
-    <string name="sync_drive_failed">Google Drive answered with an error (code %1$d). Try again later.</string>
+    <string name="sync_drive_failed">Google Drive answered with an error (code %1$s). Try again later.</string>
     <string name="sync_needs_access">Google needs your permission again. Tap “Sync now”.</string>
     <string name="sync_other_vault">This Drive already has another vault, and the two cannot be joined. Use another Google account, or delete the one in the Drive.</string>
     <string name="sync_deleted_elsewhere">The vault was deleted from the Drive, so this phone stopped syncing. Your passwords are still here.</string>

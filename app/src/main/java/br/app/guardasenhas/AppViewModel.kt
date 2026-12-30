@@ -810,7 +810,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     private fun driveProblem(e: Exception): Message.Resource? = when (e) {
         is GoogleException -> Message.Resource(R.string.sync_google_failed, e.summary)
-        is DriveException -> Message.Resource(R.string.sync_drive_failed, e.status)
+        is DriveException -> Message.Resource(R.string.sync_drive_failed, e.summary)
         is IOException -> if (e.javaClass.name.startsWith("java.net") || e is javax.net.ssl.SSLException) {
             Message.Resource(R.string.sync_offline)
         } else null
