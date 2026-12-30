@@ -1,5 +1,36 @@
 <resources>
     <string name="app_name" translatable="false">Guarda Senhas</string>
+    <string name="sync_title">Google Drive sync</string>
+    <string name="sync_body">Keeps an encrypted copy in a hidden folder of your Drive, to use on other phones or to get your vault back. Only this app sees the folder, and Google cannot read the passwords.</string>
+    <string name="sync_password_strength">Whoever gets into your Google account could take the copy and try to guess the master password. If you use one, make it a long phrase.</string>
+    <string name="sync_turn_on">Turn on sync</string>
+    <string name="sync_turn_off">Turn off on this phone</string>
+    <string name="sync_leave_off">Leave it off</string>
+    <string name="sync_now">Sync now</string>
+    <string name="sync_running">Syncing…</string>
+    <string name="sync_never">On. Not synced yet.</string>
+    <string name="sync_last">Last sync: %1$s</string>
+    <string name="sync_conflict_suffix">" (other version)"</string>
+    <string name="sync_offline">No connection to Google. Check the internet and try again.</string>
+    <string name="sync_failed">The sync did not work. Your passwords are still on this phone.</string>
+    <string name="sync_google_failed">Google did not allow the access (code %1$d). Check that Google Play Services is up to date.</string>
+    <string name="sync_drive_failed">Google Drive answered with an error (code %1$d). Try again later.</string>
+    <string name="sync_needs_access">Google needs your permission again. Tap “Sync now”.</string>
+    <string name="sync_other_vault">This Drive already has another vault, and the two cannot be joined. Use another Google account, or delete the one in the Drive.</string>
+    <string name="sync_deleted_elsewhere">The vault was deleted from the Drive, so this phone stopped syncing. Your passwords are still here.</string>
+    <string name="drive_delete">Delete from Drive</string>
+    <string name="drive_delete_title">Your vault is in a hidden folder of your Drive</string>
+    <string name="drive_delete_body">Only this app sees it, encrypted. Deleting removes the copy from the Drive and turns off sync on all your phones. The passwords stay on each phone.</string>
+    <string name="drive_delete_word">delete</string>
+    <string name="drive_delete_type">Type %1$s</string>
+    <string name="drive_delete_fingerprint">asks for your fingerprint</string>
+    <string name="drive_delete_failed">It was not possible to delete everything from the Drive. Sync is off on this phone. Try again.</string>
+    <string name="drive_deleted">The copy was deleted from the Drive. Your passwords are still on this phone.</string>
+    <string name="restore_action">Restore from Google Drive</string>
+    <string name="restore_none">There is no vault in this Google account.</string>
+    <string name="restore_found">Your vault was found in the Drive</string>
+    <string name="restore_body">Open it the way you chose when you created it. Then this phone syncs with it too.</string>
+    <string name="needs_fingerprint">This needs the fingerprint, and it does not open this vault right now. Lock the vault and open it again to register the fingerprint.</string>
     <string name="vault">Vault</string>
     <string name="unlock_hint">Touch to open with your fingerprint</string>
     <string name="copy_username">Copy username</string>
@@ -32,7 +63,6 @@
     <string name="export_warn_title">The file will not be protected</string>
     <string name="export_warn_body">Anyone who opens the CSV sees all your passwords. Do not send it by message or email, and delete it as soon as you finish using it.</string>
     <string name="export_failed">The passwords could not be exported.</string>
-    <string name="export_needs_fingerprint">Exporting needs the fingerprint, and it does not open this vault right now. Lock the vault and open it again to register the fingerprint.</string>
     <string name="prompt_export">Export all passwords</string>
     <string name="imported_title">Passwords imported: %1$d</string>
     <string name="exported_title">Passwords exported: %1$d</string>
@@ -64,7 +94,7 @@
     <string name="locked_no_fingerprint">The fingerprint no longer opens this vault. This happens when a new fingerprint is added to the phone. Open it another way to register the fingerprint again.</string>
     <string name="back">Back</string>
     <string name="cancel">Cancel</string>
-    <string name="welcome_title">Your passwords, only on this phone</string>
+    <string name="welcome_title">Your passwords, only yours</string>
     <string name="words_12">12 words</string>
     <string name="words_24">24 words</string>
     <string name="words_12_hint">Enough for almost everyone, and easier to write down</string>

@@ -15,12 +15,14 @@
 </div>
 
 > [!WARNING]
-> **Em desenvolvimento.** Ainda não há sincronização: se você desinstalar o app, limpar os dados dele ou perder o celular, as
-> senhas se perdem, **mesmo com a senha mestra ou as palavras de recuperação**. Não deixe nele a única cópia de uma senha.
+> **Em desenvolvimento.** A sincronização com o Google Drive vem desativada. Sem ela, se você desinstalar o app, limpar os dados
+> dele ou perder o celular, as senhas se perdem, **mesmo com a senha mestra ou as palavras de recuperação**. E ela ainda não foi
+> testada com uma conta de verdade: não deixe aqui a única cópia de uma senha.
 
 ## O que já funciona
 
-- Cofre criptografado no aparelho, sem acesso à internet (o app nem pede a permissão).
+- Cofre criptografado no aparelho. A internet só é usada se você ativar a sincronização.
+- Sincronizar entre celulares e recuperar o cofre pela pasta escondida do seu Google Drive, com tudo cifrado antes de sair.
 - Abrir com a digital. A chave fica no hardware seguro do celular e cada uso pede uma digital.
 - Para quando a digital deixar de funcionar, você escolhe: uma senha mestra, 12 ou 24 palavras de recuperação (em português,
   inglês ou espanhol) ou as duas coisas.
@@ -33,7 +35,6 @@
 
 ## Próximos passos
 
-- [ ] Sincronização criptografada na pasta oculta do Google Drive
 - [ ] Alerta de senha vazada, fraca ou repetida, com o Have I Been Pwned
 - [ ] Extensão do Chrome pareada por QR code e aprovada no celular
 
@@ -79,6 +80,20 @@ Se o cofre trancar no meio de uma edição, o que você digitou fica na memória
 
 O **CSV não tem proteção nenhuma**: quem abrir o arquivo vê todas as senhas. Depois de importar ou exportar, o app oferece apagá-lo.
 
+## Como a sincronização funciona
+
+- O app pede ao Google só a permissão `drive.appdata`: ele enxerga a própria pasta escondida e nenhum outro arquivo do seu Drive.
+- Vai para o Drive o cofre cifrado com AES-GCM, com uma chave derivada da mestra, e as cópias da chave mestra que só a senha
+  mestra ou as palavras abrem. O Google vê o tamanho dos arquivos e quando mudam, mas não o conteúdo.
+- **Quem entrar na sua conta do Google pode copiar esses arquivos e tentar adivinhar a senha mestra** pelo tempo que quiser. O
+  Argon2id atrapalha, mas o que protege mesmo é uma frase longa. As palavras de recuperação não dá para adivinhar.
+- Cada celular escreve só o próprio arquivo e lê os dos outros. Vale a versão mais nova de cada senha; se a mesma senha mudou em
+  dois celulares, ficam as duas, uma com "(outra versão)" no nome.
+- Sincroniza ao abrir o cofre e a cada mudança. Uma senha guardada pelo preenchimento automático vai na próxima vez que você
+  abrir o app. A escolha de qual senha vale para cada app não é sincronizada.
+- Apagar do Drive pede a digital e digitar "deletar". Os outros celulares notam, param de sincronizar e mantêm as senhas deles.
+- Tudo foi testado com um Drive de mentira, ainda não com uma conta do Google de verdade.
+
 ## Compilar
 
 Precisa do JDK 17 ou mais novo e do Android SDK.
@@ -88,6 +103,11 @@ Precisa do JDK 17 ou mais novo e do Android SDK.
 ./gradlew testDebugUnitTest            # testes no computador
 ./gradlew connectedDebugAndroidTest    # testes do banco, em um celular ou emulador
 ```
+
+Para a sincronização funcionar no seu próprio APK, o Google precisa conhecê-lo. No [Google Cloud](https://console.cloud.google.com),
+crie um projeto, ative a *Google Drive API*, configure a tela de consentimento com o escopo `drive.appdata` e crie um ID de cliente
+OAuth do tipo Android, com o pacote `br.app.guardasenhas` e o SHA-1 da sua chave (`./gradlew signingReport`). Nada disso entra no
+código. Para usar uma chave de assinatura sua, salve-a como `app/debug.keystore`; o git a ignora.
 
 Achou um problema? Abra uma issue. Se for uma falha de segurança, use a aba **Security** do repositório para avisar em particular.
 
@@ -101,4 +121,5 @@ O código é [MIT](LICENSE). Os componentes de terceiros mantêm as deles:
 | [Tink](https://github.com/tink-crypto/tink-java), do Google | Apache 2.0 |
 | [Bouncy Castle](https://www.bouncycastle.org) | MIT |
 | [Listas de palavras do BIP-39](https://github.com/bitcoin/bips/tree/master/bip-0039) (`assets/bip39`) | MIT |
+| Google Play Services (só para autorizar o Drive) | [Termos do Android SDK](https://developer.android.com/studio/terms) |
 | [Ícones Tabler](https://github.com/tabler/tabler-icons) | MIT |

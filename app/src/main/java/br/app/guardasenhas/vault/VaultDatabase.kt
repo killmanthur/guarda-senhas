@@ -11,7 +11,9 @@ import androidx.room.PrimaryKey
 import androidx.room.Query
 import androidx.room.Room
 import androidx.room.RoomDatabase
+import androidx.room.Transaction
 import androidx.room.Upsert
+import br.app.guardasenhas.sync.Snapshot
 import kotlinx.coroutines.flow.Flow
 import net.zetetic.database.sqlcipher.SupportOpenHelperFactory
 import java.util.UUID
@@ -40,6 +42,27 @@ data class Entry(
 )
 data class AppLink(val entryId: String, val packageName: String, val certificate: String)
 
+/** Senha apagada: fica só o id, para a sincronização não a trazer de volta. */
+@Entity(tableName = "deletions")
+data class Deletion(@PrimaryKey val id: String, val deletedAt: Long)
+
+/** A versão de cada senha na última sincronização. Quem mudou depois disso mudou neste aparelho. */
+@Entity(tableName = "sync_base")
+data class SyncBase(@PrimaryKey val id: String, val updatedAt: Long)
+
+/** Sem linha, a sincronização nunca foi ativada. */
+@Entity(tableName = "sync_state")
+data class SyncState(
+    @PrimaryKey val id: Int = 1,
+    val deviceId: String,
+    val enabled: Boolean,
+    /** O arquivo deste aparelho já está no Drive. */
+    val uploaded: Boolean = false,
+    val lastSyncAt: Long = 0,
+    /** Outro aparelho apagou o cofre do Drive e este ainda não foi avisado. */
+    val deletedElsewhere: Boolean = false,
+)
+
 @Dao
 interface EntryDao {
     @Query("SELECT * FROM entries ORDER BY title COLLATE NOCASE, username COLLATE NOCASE")
@@ -58,10 +81,75 @@ interface EntryDao {
     suspend fun saveLinks(links: List<AppLink>)
 
     @Query("DELETE FROM entries WHERE id = :id")
-    suspend fun delete(id: String)
+    suspend fun remove(id: String)
+
+    @Transaction
+    suspend fun delete(entry: Entry, now: Long = System.currentTimeMillis()) {
+        remove(entry.id)
+        // Nunca antes da última edição, mesmo com o relógio atrasado: senão ela voltaria.
+        saveDeletions(listOf(Deletion(entry.id, maxOf(now, entry.updatedAt))))
+    }
+
+    // --- Sincronização ---
+
+    @Query("SELECT * FROM entries")
+    suspend fun list(): List<Entry>
+
+    @Upsert
+    suspend fun saveAll(entries: List<Entry>)
+
+    @Query("SELECT * FROM deletions")
+    suspend fun deletions(): List<Deletion>
+
+    @Upsert
+    suspend fun saveDeletions(deletions: List<Deletion>)
+
+    @Query("DELETE FROM deletions WHERE id = :id")
+    suspend fun forgetDeletion(id: String)
+
+    @Query("SELECT * FROM sync_base")
+    suspend fun syncBase(): List<SyncBase>
+
+    @Insert
+    suspend fun addSyncBase(base: List<SyncBase>)
+
+    @Query("DELETE FROM sync_base")
+    suspend fun clearSyncBase()
+
+    @Query("SELECT * FROM sync_state")
+    suspend fun syncState(): SyncState?
+
+    @Query("SELECT * FROM sync_state")
+    fun syncStates(): Flow<SyncState?>
+
+    @Upsert
+    suspend fun saveSyncState(state: SyncState)
+
+    /** Lê, junta e grava de uma vez: uma edição feita durante o download não se perde. */
+    @Transaction
+    suspend fun merge(remotes: List<Snapshot>, conflictSuffix: String): Snapshot {
+        val local = Snapshot(list().associateBy { it.id }, deletions().associate { it.id to it.deletedAt })
+        val merged = local.merge(remotes, syncBase().associate { it.id to it.updatedAt }, conflictSuffix)
+        (local.entries.keys - merged.entries.keys).forEach { remove(it) }
+        saveAll(merged.entries.values.filter { it != local.entries[it.id] })
+        (local.deleted.keys - merged.deleted.keys).forEach { forgetDeletion(it) }
+        saveDeletions(merged.deleted.filter { it.value != local.deleted[it.key] }.map { Deletion(it.key, it.value) })
+        return merged
+    }
+
+    @Transaction
+    suspend fun finishSync(uploaded: List<Entry>, now: Long) {
+        clearSyncBase()
+        addSyncBase(uploaded.map { SyncBase(it.id, it.updatedAt) })
+        saveSyncState(checkNotNull(syncState()).copy(uploaded = true, lastSyncAt = now))
+    }
 }
 
-@Database(entities = [Entry::class, AppLink::class], version = 2, autoMigrations = [AutoMigration(from = 1, to = 2)])
+@Database(
+    entities = [Entry::class, AppLink::class, Deletion::class, SyncBase::class, SyncState::class],
+    version = 3,
+    autoMigrations = [AutoMigration(from = 1, to = 2), AutoMigration(from = 2, to = 3)],
+)
 abstract class VaultDatabase : RoomDatabase() {
     abstract fun entries(): EntryDao
 

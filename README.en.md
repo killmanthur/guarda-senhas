@@ -11,12 +11,14 @@
 </div>
 
 > [!WARNING]
-> **Work in progress.** There is no sync yet: if you uninstall the app, clear its data or lose your phone, the passwords are
-> gone, **even with the master password or the recovery words**. Do not keep the only copy of a password in it.
+> **Work in progress.** Google Drive sync is off by default. Without it, if you uninstall the app, clear its data or lose your
+> phone, the passwords are gone, **even with the master password or the recovery words**. And it has not been tested with a real
+> account yet: do not keep the only copy of a password in it.
 
 ## What works today
 
-- Encrypted on-device vault, with no internet access (the app doesn't even request the permission).
+- Encrypted on-device vault. The internet is only used if you turn on sync.
+- Sync between phones and restore the vault through a hidden folder of your Google Drive, encrypted before it leaves the phone.
 - Fingerprint unlock. The key lives in the phone's secure hardware, and every use needs a fingerprint.
 - For when the fingerprint stops working, you choose: a master password, 12 or 24 recovery words (in Portuguese, English or
   Spanish), or both.
@@ -29,7 +31,6 @@
 
 ## Next steps
 
-- [ ] Encrypted sync in Google Drive's hidden app folder
 - [ ] Leaked, weak and reused password alerts, with Have I Been Pwned
 - [ ] Chrome extension paired by QR code and approved on the phone
 
@@ -64,6 +65,20 @@ locks while you are editing, what you typed stays in the app's memory until you 
 
 The **CSV has no protection at all**: anyone who opens the file sees every password. After importing or exporting, the app offers to delete it.
 
+## How sync works
+
+- The app only asks Google for the `drive.appdata` permission: it sees its own hidden folder and no other file in your Drive.
+- What goes to Drive is the vault, encrypted with AES-GCM under a key derived from the master key, and the copies of the master key
+  that only the master password or the words open. Google sees file sizes and when they change, not the content.
+- **Whoever gets into your Google account can copy these files and try to guess the master password** for as long as they like.
+  Argon2id slows them down, but the real protection is a long phrase. The recovery words cannot be guessed.
+- Each phone only writes its own file and reads the others'. The newest version of each password wins; if the same password changed
+  on two phones, both are kept, one with "(other version)" in its name.
+- It syncs when you open the vault and after every change. A password saved through Autofill goes the next time you open the app.
+  The choice of which password belongs to each app is not synced.
+- Deleting from Drive asks for your fingerprint and for typing "delete". Other phones notice, stop syncing and keep their passwords.
+- All of this was tested with a fake Drive, not yet with a real Google account.
+
 ## Build
 
 You need JDK 17 or newer and the Android SDK.
@@ -74,8 +89,13 @@ You need JDK 17 or newer and the Android SDK.
 ./gradlew connectedDebugAndroidTest    # database tests, on a phone or emulator
 ```
 
+For sync to work in your own APK, Google has to know it. In [Google Cloud](https://console.cloud.google.com), create a project, enable
+the *Google Drive API*, set up the consent screen with the `drive.appdata` scope and create an Android OAuth client ID with the
+package `br.app.guardasenhas` and your key's SHA-1 (`./gradlew signingReport`). None of it goes in the code. To use your own signing
+key, save it as `app/debug.keystore`; git ignores it.
+
 Found a problem? Open an issue. For a security flaw, use the repository's **Security** tab to report it privately.
 
 ## License
 
-[MIT](LICENSE). Third-party components keep their own: SQLCipher (3-clause BSD), Tink (Apache 2.0), Bouncy Castle (MIT), BIP-39 word lists (MIT), [Tabler icons](https://github.com/tabler/tabler-icons) (MIT).
+[MIT](LICENSE). Third-party components keep their own: Google Play Services (Android SDK terms, only to authorize Drive), SQLCipher (3-clause BSD), Tink (Apache 2.0), Bouncy Castle (MIT), BIP-39 word lists (MIT), [Tabler icons](https://github.com/tabler/tabler-icons) (MIT).

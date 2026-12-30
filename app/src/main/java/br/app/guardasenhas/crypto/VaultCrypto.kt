@@ -18,6 +18,9 @@ object VaultCrypto {
     private const val DATABASE = "guarda-senhas/v1/database"
     private const val RECOVERY = "guarda-senhas/v1/recovery"
 
+    const val SYNC = "guarda-senhas/v1/sync"
+    private const val VAULT_ID = "guarda-senhas/v1/vault-id"
+
     fun newMasterKey(): ByteArray = Random.randBytes(KEY_SIZE)
 
     /**
@@ -38,6 +41,12 @@ object VaultCrypto {
         key.fill(0)
         return raw
     }
+
+    /** Chave dos arquivos que vão para o Drive. */
+    fun syncKey(masterKey: ByteArray): ByteArray = derive(masterKey, SYNC)
+
+    /** Nome público do cofre, igual em todos os aparelhos que têm a mesma chave mestra. */
+    fun vaultId(masterKey: ByteArray): String = derive(masterKey, VAULT_ID).take(16).joinToString("") { "%02x".format(it) }
 
     /** AES-GCM. Saída: iv (12 bytes) + texto cifrado + tag (16 bytes), o mesmo arranjo que o Web Crypto lê. */
     fun wrapWithRecovery(masterKey: ByteArray, entropy: ByteArray): ByteArray =

@@ -60,6 +60,7 @@ import java.util.UUID
 fun EntriesScreen(
     entries: List<Entry>?,
     message: Message?,
+    syncStopped: Boolean,
     onLock: () -> Unit,
     onAdd: () -> Unit,
     onOpen: (Entry) -> Unit,
@@ -85,6 +86,9 @@ fun EntriesScreen(
     ) { padding ->
         Column(Modifier.fillMaxSize().padding(padding).imePadding()) {
             if (message != null) Column(Modifier.padding(horizontal = 16.dp)) { MessageText(message) }
+            if (syncStopped) Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp).clickable(onClick = onSettings)) {
+                Warning(stringResource(R.string.sync_deleted_elsewhere))
+            }
             when {
                 entries == null -> Unit
                 entries.isEmpty() -> Notice(R.string.empty)

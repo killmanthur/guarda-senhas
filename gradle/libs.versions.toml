@@ -10,6 +10,7 @@ room = "2.8.5"
 sqlcipher = "4.22.0"
 tink = "1.24.0"
 bouncycastle = "1.87"
+playServicesAuth = "22.0.0"
 junit = "4.13.2"
 json = "20250517"
 androidxTestRunner = "1.7.0"
@@ -27,6 +28,7 @@ androidx-room-compiler = { group = "androidx.room", name = "room-compiler", vers
 sqlcipher-android = { group = "net.zetetic", name = "sqlcipher-android", version.ref = "sqlcipher" }
 tink-android = { group = "com.google.crypto.tink", name = "tink-android", version.ref = "tink" }
 bouncycastle = { group = "org.bouncycastle", name = "bcprov-jdk18on", version.ref = "bouncycastle" }
+play-services-auth = { group = "com.google.android.gms", name = "play-services-auth", version.ref = "playServicesAuth" }
 
 junit = { group = "junit", name = "junit", version.ref = "junit" }
 json = { group = "org.json", name = "json", version.ref = "json" }

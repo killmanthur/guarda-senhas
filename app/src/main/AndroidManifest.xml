@@ -4,8 +4,8 @@
 
     <uses-permission android:name="android.permission.USE_BIOMETRIC" />
 
-    <!-- Nada sai do aparelho: sem acesso à internet, nem se uma biblioteca pedir. -->
-    <uses-permission android:name="android.permission.INTERNET" tools:node="remove" />
+    <!-- Só para a sincronização com o Google Drive, que é opcional: o cofre vai cifrado, e nada mais sai do aparelho. -->
+    <uses-permission android:name="android.permission.INTERNET" />
 
     <!-- Ver os apps com ícone na tela inicial, para saber o nome e a assinatura de quem pede uma senha. -->
     <queries>
@@ -57,5 +57,13 @@
             android:name=".ClearClipboardJob"
             android:exported="false"
             android:permission="android.permission.BIND_JOB_SERVICE" />
+
+        <!-- Do login antigo do Google, que o app não usa. -->
+        <activity
+            android:name="com.google.android.gms.auth.api.signin.internal.SignInHubActivity"
+            tools:node="remove" />
+        <service
+            android:name="com.google.android.gms.auth.api.signin.RevocationBoundService"
+            tools:node="remove" />
     </application>
 </manifest>

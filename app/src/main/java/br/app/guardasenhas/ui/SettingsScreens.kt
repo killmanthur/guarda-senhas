@@ -31,9 +31,11 @@ fun SettingsScreen(
     onImport: (Uri) -> Unit,
     onApproveExport: (then: () -> Unit) -> Unit,
     onExport: (Uri?) -> Unit,
+    sync: @Composable () -> Unit,
 ) = Page(stringResource(R.string.settings), onBack) {
     MessageText(message)
     AutofillSection()
+    sync()
 
     val open = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { if (it != null) onImport(it) }
     val create = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/csv"), onExport)

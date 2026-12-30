@@ -47,6 +47,8 @@ dependencies {
     implementation(libs.sqlcipher.android)
     implementation(libs.tink.android)
     implementation(libs.bouncycastle)
+    // Só para a pessoa autorizar o acesso à pasta escondida do Drive.
+    implementation(libs.play.services.auth)
 
     testImplementation(libs.junit)
     testImplementation(libs.json)

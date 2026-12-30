@@ -51,7 +51,7 @@ class VaultDatabaseTest {
         }
         open(key).run {
             assertEquals(listOf(entry), entries().all().first())
-            entries().delete(entry.id)
+            entries().delete(entry)
             assertEquals(emptyList<Entry>(), entries().all().first())
             close()
         }
@@ -80,7 +80,7 @@ class VaultDatabaseTest {
             // Editar a senha não pode esquecer o app.
             entries().save(entry.copy(password = "outra"))
             assertEquals(listOf(link), entries().links())
-            entries().delete(entry.id)
+            entries().delete(entry)
             assertEquals(emptyList<AppLink>(), entries().links())
             close()
         }

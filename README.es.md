@@ -11,12 +11,14 @@
 </div>
 
 > [!WARNING]
-> **En desarrollo.** Aún no hay sincronización: si desinstalas la app, borras sus datos o pierdes el teléfono, las contraseñas
-> se pierden, **incluso con la contraseña maestra o las palabras de recuperación**. No dejes aquí la única copia de una contraseña.
+> **En desarrollo.** La sincronización con Google Drive viene desactivada. Sin ella, si desinstalas la app, borras sus datos o
+> pierdes el teléfono, las contraseñas se pierden, **incluso con la contraseña maestra o las palabras de recuperación**. Y aún no
+> se probó con una cuenta real: no dejes aquí la única copia de una contraseña.
 
 ## Lo que ya funciona
 
-- Bóveda cifrada en el dispositivo, sin acceso a internet (la app ni siquiera pide el permiso).
+- Bóveda cifrada en el dispositivo. Internet solo se usa si activas la sincronización.
+- Sincronizar entre teléfonos y recuperar la bóveda con la carpeta oculta de tu Google Drive, todo cifrado antes de salir.
 - Abrir con la huella. La clave vive en el hardware seguro del teléfono y cada uso pide una huella.
 - Para cuando la huella deje de funcionar, tú eliges: una contraseña maestra, 12 o 24 palabras de recuperación (en portugués,
   inglés o español) o ambas.
@@ -29,7 +31,6 @@
 
 ## Próximos pasos
 
-- [ ] Sincronización cifrada en la carpeta oculta de Google Drive
 - [ ] Alerta de contraseñas filtradas, débiles o repetidas, con Have I Been Pwned
 - [ ] Extensión de Chrome vinculada por código QR y aprobada en el teléfono
 
@@ -64,6 +65,20 @@ cuanto vuelves. Si se bloquea en medio de una edición, lo que escribiste queda 
 
 El **CSV no tiene ninguna protección**: quien abra el archivo ve todas las contraseñas. Después de importar o exportar, la app ofrece borrarlo.
 
+## Cómo funciona la sincronización
+
+- La app solo pide a Google el permiso `drive.appdata`: ve su propia carpeta oculta y ningún otro archivo de tu Drive.
+- Al Drive va la bóveda cifrada con AES-GCM, con una clave derivada de la maestra, y las copias de la clave maestra que solo abren la
+  contraseña maestra o las palabras. Google ve el tamaño de los archivos y cuándo cambian, no el contenido.
+- **Quien entre en tu cuenta de Google puede copiar esos archivos e intentar adivinar la contraseña maestra** todo el tiempo que
+  quiera. Argon2id lo frena, pero lo que protege de verdad es una frase larga. Las palabras de recuperación no se pueden adivinar.
+- Cada teléfono escribe solo su propio archivo y lee los de los demás. Vale la versión más nueva de cada contraseña; si la misma
+  cambió en dos teléfonos, quedan las dos, una con "(otra versión)" en el nombre.
+- Sincroniza al abrir la bóveda y con cada cambio. Una contraseña guardada con el autocompletado va la próxima vez que abras la app.
+  La elección de qué contraseña usa cada app no se sincroniza.
+- Borrar del Drive pide la huella y escribir "eliminar". Los demás teléfonos lo notan, dejan de sincronizar y conservan las suyas.
+- Todo se probó con un Drive simulado, todavía no con una cuenta real de Google.
+
 ## Compilar
 
 Necesitas JDK 17 o posterior y el Android SDK.
@@ -74,8 +89,13 @@ Necesitas JDK 17 o posterior y el Android SDK.
 ./gradlew connectedDebugAndroidTest    # pruebas de la base, en un teléfono o emulador
 ```
 
+Para que la sincronización funcione en tu propio APK, Google tiene que conocerlo. En [Google Cloud](https://console.cloud.google.com),
+crea un proyecto, activa la *Google Drive API*, configura la pantalla de consentimiento con el alcance `drive.appdata` y crea un ID de
+cliente OAuth de tipo Android, con el paquete `br.app.guardasenhas` y el SHA-1 de tu clave (`./gradlew signingReport`). Nada de eso va
+en el código. Para usar tu propia clave de firma, guárdala como `app/debug.keystore`; git la ignora.
+
 ¿Encontraste un problema? Abre una issue. Si es una falla de seguridad, usa la pestaña **Security** del repositorio para avisar en privado.
 
 ## Licencia
 
-[MIT](LICENSE). Los componentes de terceros mantienen las suyas: SQLCipher (BSD de 3 cláusulas), Tink (Apache 2.0), Bouncy Castle (MIT), listas BIP-39 (MIT), [iconos Tabler](https://github.com/tabler/tabler-icons) (MIT).
+[MIT](LICENSE). Los componentes de terceros mantienen las suyas: Google Play Services (términos del Android SDK, solo para autorizar Drive), SQLCipher (BSD de 3 cláusulas), Tink (Apache 2.0), Bouncy Castle (MIT), listas BIP-39 (MIT), [iconos Tabler](https://github.com/tabler/tabler-icons) (MIT).
